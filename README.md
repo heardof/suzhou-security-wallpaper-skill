@@ -1,4 +1,4 @@
-# 苏州企业信息安全宣传壁纸 Skill V3.1.0
+# 苏州企业信息安全宣传壁纸 Skill V3.2.0
 
 ## 内容
 - `SKILL.md`：完整 Skill 定义，可用于支持 Agent Skill 的环境。
@@ -11,6 +11,9 @@
 - V3.0.9 新增 AI 视觉艺术创作流程：先做视觉概念简报，再确定艺术媒介、视觉隐喻、季节证据、镜头、光影和材质，之后才生成背景。
 - V3.1.0 新增动态艺术风格匹配：根据安全主题、季节、苏州场景、企业传播语境和文字适配性选择风格，不再固定东方幻想或任何单一风格。
 - V3.1.0 支持多背景完整海报比较：每条候选可使用独立 `background`，选择器在同一界面展示不同艺术背景、文案与排版的完整组合，并显示艺术风格、季节和视觉概念。
+- V3.2.0 新增本地系列创作记忆：记录主题、季节、地标、艺术风格、视觉概念、版式、色彩、用户选择和反馈；创作前检查最近 12 期的重复维度。
+- V3.2.0 提供系列历史检查与追加工具，支持建立系列延续点和至少两个创新维度，避免连续作品套用相同模板。
+- 系列历史仅保存在用户指定的本地 JSON 文件，不自动上传；仓库只提供空模板。字段级重复检查不等于图像相似度检测，仍需视觉专家审查。
 - 默认不再以普通素材照片/旅游图库风景作为新作品背景；优先使用具有明确艺术语言的 AI 创作背景，并由视觉质量专家否决缺乏创意的普通照片感方案。
 - 增加东方幻想、电影概念艺术、新国风插画、3D 艺术渲染、超现实概念视觉、水墨/工笔融合等可选方向；不固定单一风格。
 - 新增文化叙事型文案方向库：古典意境、水巷生活、节气时令、园林空间和员工日常提醒；每批候选要求有真实创意差异。
@@ -55,3 +58,25 @@ python -m unittest discover -s tests -v
 6. 确认后导出该方案的排版 JSON，再生成高清 PNG。
 
 注意：本地选择器不具备图像理解、艺术风格决策、背景生成或文案生成能力；这些工作由 Skill 对话中的模型完成。候选 JSON 支持每条候选设置独立 `background`；未设置时兼容使用文件级背景。
+
+## 系列创作记忆（V3.2.0）
+
+首次使用时，将空模板复制为自己的历史文件（建议放在项目输出目录，不要提交包含内部项目资料的历史文件）：
+
+```powershell
+Copy-Item wallpaper_editor/series_history.example.json wallpaper_editor/series_history.json
+```
+
+每期创作前，将拟定方向保存为 JSON，例如包含 `theme`、`season`、`landmark`、`art_style`、`visual_concept`、`layout_family`、`palette`，再检查最近 12 期：
+
+```powershell
+python wallpaper_editor/series_memory.py report --history wallpaper_editor/series_history.json --proposal proposal.json --lookback 12
+```
+
+作品完成并经用户确认后，将最终采用的设计元数据保存为 JSON，再追加记录：
+
+```powershell
+python wallpaper_editor/series_memory.py record --history wallpaper_editor/series_history.json --record completed_campaign.json
+```
+
+历史文件由用户控制，不会自动联网或上传。工具只提示字段重复，不分析图像像素；视觉相似度仍由 AI 视觉艺术专家团评审。用户可以不建立历史文件，按单次任务制作。
