@@ -1,6 +1,7 @@
 import unittest
 from PIL import Image, ImageDraw
-from poster_layout import (LAYOUT_PRESETS, component_bbox, draw_components,\n                            preset_for_style, default_font_size)
+from poster_layout import (LAYOUT_PRESETS, component_bbox, draw_components,
+                            preset_for_style, default_font_size)
 
 
 class PosterLayoutTests(unittest.TestCase):
