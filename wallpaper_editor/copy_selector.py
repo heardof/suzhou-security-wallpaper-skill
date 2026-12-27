@@ -89,8 +89,29 @@ def find_default_font():
 def candidate_layout(data, item, index, font):
     """Build one complete poster layout; model-authored layout wins."""
     layout = dict(item.get("layout", {}))
-    # Fallback anchors are intentionally varied. For best results the model
-    # should author layout coordinates from the actual image composition.
+    desktop_wallpaper = data.get("display_mode") == "desktop_wallpaper"
+
+    if desktop_wallpaper:
+        # Keep the slogan group at one side; right-side placement is selected
+        # when the background has more negative space on that side.
+        layout_side = layout.pop("text_side", None)
+        item_side = item.get("text_side")
+        data_side = data.get("text_side")
+        requested_side = layout_side or item_side or data_side
+        existing_x = layout.get("x")
+        explicit_side = any(side is not None for side in (layout_side, item_side, data_side))
+        if requested_side is None:
+            requested_side = "right" if existing_x is not None and float(existing_x) > 0.65 else "left"
+        if requested_side not in ("left", "right"):
+            raise ValueError("desktop wallpaper text_side must be left or right")
+        side_x = 0.66 if requested_side == "right" else 0.06
+        if existing_x is None or 0.35 <= float(existing_x) <= 0.65 or explicit_side:
+            layout["x"] = side_x
+        layout["align"] = "left"
+        layout.setdefault("y", 0.08)
+        layout["max_width_ratio"] = min(float(layout.get("max_width_ratio", 0.30)), 0.30)
+
+    # Fallback anchors are intentionally varied for poster mode only.
     fallbacks = [
         {"x": 0.07, "y": 0.12, "max_width_ratio": 0.48, "align": "left"},
         {"x": 0.08, "y": 0.68, "max_width_ratio": 0.58, "align": "left"},
@@ -100,36 +121,56 @@ def candidate_layout(data, item, index, font):
         {"x": 0.56, "y": 0.42, "max_width_ratio": 0.36, "align": "left"},
     ]
     fallback = fallbacks[index % len(fallbacks)]
+    if desktop_wallpaper:
+        fallback = {}
     for key, value in fallback.items():
         layout.setdefault(key, value)
     role = layout.get("typography_role", "body")
     if role not in ("title", "subtitle", "body", "signature"):
         raise ValueError(f"候选 {item['id']} 的 typography_role 无效：{role}")
-    role_sizes = {"title": 76, "subtitle": 46, "body": 54, "signature": 30}
-    layout.setdefault("font_size", role_sizes[role] if role != "body" else (68 if len(item["text"]) <= 14 else 56))
+    if desktop_wallpaper:
+        role_sizes = {"title": 32, "subtitle": 20, "body": 18, "signature": 14}
+    else:
+        role_sizes = {"title": 76, "subtitle": 46, "body": 54, "signature": 30}
+    body_size = 18 if desktop_wallpaper else (68 if len(item["text"]) <= 14 else 56)
+    layout.setdefault("font_size", role_sizes[role] if role != "body" else body_size)
     layout.setdefault("fill", "#FFFFFF")
     layout.setdefault("stroke_fill", "#17212B")
     layout.setdefault("stroke_width", 1)
     layout.setdefault("line_spacing", 1.16)
-    # A visual frame is part of the composition; explicit model settings win.
-    style_hint = str(item.get("art_style", "")).lower()
-    if any(token in style_hint for token in ("科技", "赛博", "tech", "digital", "未来")):
-        frame_style = "tech"
-    elif any(token in style_hint for token in ("电影", "cinematic", "概念艺术", "史诗")):
-        frame_style = "cinematic"
-    elif any(token in style_hint for token in ("水墨", "工笔", "新国风", "宣纸", "国风插画")):
-        frame_style = "rice_paper"
-    elif any(token in style_hint for token in ("幻想", "奇幻", "东方幻想", "oriental fantasy")):
-        frame_style = "oriental_plaque"
-    elif any(token in style_hint for token in ("3d", "三维", "写实", "现代")):
-        frame_style = "glass"
+
+    if desktop_wallpaper:
+        # The title gets one subtle outline by default; secondary copy stays clean.
+        if role == "title":
+            layout.setdefault("frame", {
+                "style": "desktop_fine", "padding_x": 16, "padding_y": 10,
+                "width": 1, "radius": 8, "ornament": "none"
+            })
+        else:
+            layout.setdefault("frame", "none")
+        frame_style = "desktop_fine"
     else:
-        frame_style = "garden_plaque"
-    layout.setdefault("frame", {"style": frame_style, "padding_x": 28, "padding_y": 20, "width": 2})
-    if isinstance(layout["frame"], dict):
-        ornaments = {"garden_plaque": "key_fret", "oriental_plaque": "cloud_corners",
-                     "rice_paper": "lotus_corners", "glass": "none", "tech": "none",
-                     "cinematic": "none", "double_line": "key_fret"}
+        style_hint = str(item.get("art_style", "")).lower()
+        if any(token in style_hint for token in ("科技", "赛博", "tech", "digital", "未来")):
+            frame_style = "tech"
+        elif any(token in style_hint for token in ("电影", "cinematic", "概念艺术", "史诗")):
+            frame_style = "cinematic"
+        elif any(token in style_hint for token in ("水墨", "工笔", "新国风", "宣纸", "国风插画")):
+            frame_style = "rice_paper"
+        elif any(token in style_hint for token in ("幻想", "奇幻", "东方幻想", "oriental fantasy")):
+            frame_style = "oriental_plaque"
+        elif any(token in style_hint for token in ("3d", "三维", "写实", "现代")):
+            frame_style = "glass"
+        else:
+            frame_style = "garden_plaque"
+        layout.setdefault("frame", {"style": frame_style, "padding_x": 28, "padding_y": 20, "width": 2})
+
+    if isinstance(layout.get("frame"), dict):
+        ornaments = {
+            "garden_plaque": "key_fret", "oriental_plaque": "cloud_corners",
+            "rice_paper": "lotus_corners", "glass": "none", "tech": "none",
+            "cinematic": "none", "double_line": "key_fret", "desktop_fine": "none"
+        }
         layout["frame"].setdefault("ornament", ornaments.get(frame_style, "none"))
     layout["text"] = item["text"]
     # Candidate-specific font wins, then role catalog, then the user-selected fallback.
@@ -181,6 +222,8 @@ def build_layout_config(data, selected_id, font=None):
         raise ValueError("未找到可用中文字体，请在选择器中指定字体文件")
     return {
         "background": background,
+        "display_mode": data.get("display_mode"),
+        "text_side": selected[0].get("text_side", data.get("text_side", "left")),
         "canvas": {"width": 1920, "height": 1080},
         "export_sizes": [
             {"width": 1920, "height": 1080},
@@ -191,7 +234,8 @@ def build_layout_config(data, selected_id, font=None):
         "font_catalog": data.get("font_catalog", {}),
         "selected_poster_id": selected_id,
         "selected_copy_ids": [selected_id],
-        "text_layers": candidate_layers(data, selected[0], selected_index, font)
+        "text_layers": candidate_layers(data, selected[0], selected_index, font),
+        "components": selected[0].get("components", [])
     }
 
 
@@ -255,9 +299,12 @@ class PosterSelector:
             raise ValueError("未找到中文字体，请先点击“选择中文字体”")
         config = {
             "background": item.get("background") or self.data.get("background"),
+            "display_mode": self.data.get("display_mode"),
+            "text_side": item.get("text_side", self.data.get("text_side", "left")),
             "canvas": {"width": 1920, "height": 1080},
             "font_catalog": self.data.get("font_catalog", {}),
-            "text_layers": candidate_layers(self.data, item, index, self.font)
+            "text_layers": candidate_layers(self.data, item, index, self.font),
+            "components": item.get("components", [])
         }
         output = Path(self.preview_dir.name) / f"preview-{index}.png"
         render(config, output, (960, 540))

@@ -6,7 +6,7 @@ from renderer import _draw_frame
 class FrameDesignTests(unittest.TestCase):
     def test_all_presets_render_visible_pixels(self):
         for style in ("garden_plaque", "oriental_plaque", "rice_paper", "glass",
-                      "tech", "cinematic", "double_line"):
+                      "tech", "cinematic", "double_line", "desktop_fine"):
             image = Image.new("RGBA", (240, 140), (0, 0, 0, 0))
             draw = ImageDraw.Draw(image)
             _draw_frame(draw, (70, 45, 170, 90), {"style": style}, 1.0)
