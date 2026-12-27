@@ -37,6 +37,19 @@ def load_candidates(path):
         bg = Path(background)
         if not bg.is_absolute():
             data["background"] = str((source.parent / bg).resolve())
+    # Each poster may use its own AI-generated art-direction background.
+    # A candidate-level path overrides the legacy global background.
+    for item in data["candidates"]:
+        candidate_background = item.get("background") or data.get("background", "")
+        if candidate_background:
+            bg = Path(candidate_background)
+            if not bg.is_absolute():
+                candidate_background = str((source.parent / bg).resolve())
+            else:
+                candidate_background = str(bg.resolve())
+            item["background"] = candidate_background
+        else:
+            raise ValueError(f"候选 {item['id']} 没有指定 background，且文件级 background 也未设置")
     font_value = data.get("font", "")
     if font_value:
         font_path = Path(font_value)
@@ -92,14 +105,15 @@ def build_layout_config(data, selected_id, font=None):
     selected = [item for item in data["candidates"] if item["id"] == selected_id]
     if len(selected) != 1:
         raise ValueError("必须且只能选择一张完整海报")
-    if not data.get("background"):
-        raise ValueError("候选文件没有指定背景图片")
+    background = selected[0].get("background") or data.get("background")
+    if not background:
+        raise ValueError("所选候选没有指定背景图片")
     selected_index = data["candidates"].index(selected[0])
     font = font or data.get("font") or find_default_font()
     if not font:
         raise ValueError("未找到可用中文字体，请在选择器中指定字体文件")
     return {
-        "background": data["background"],
+        "background": background,
         "canvas": {"width": 1920, "height": 1080},
         "export_sizes": [
             {"width": 1920, "height": 1080},
@@ -172,7 +186,7 @@ class PosterSelector:
         if not self.font:
             raise ValueError("未找到中文字体，请先点击“选择中文字体”")
         config = {
-            "background": self.data["background"],
+            "background": item.get("background") or self.data.get("background"),
             "canvas": {"width": 1920, "height": 1080},
             "text_layers": [candidate_layout(self.data, item, index, self.font)]
         }
@@ -185,14 +199,17 @@ class PosterSelector:
             child.destroy()
         self.photos = []
         self.preview_paths = {}
-        if not self.data.get("background") or not Path(self.data["background"]).is_file():
-            self.status.configure(text="背景图片路径无效，请检查 background 字段")
+        if not self.items:
+            self.status.configure(text="没有可预览的候选方案")
             return
         if not self.font:
             self.status.configure(text="请先选择可显示中文的字体文件")
             return
         for index, item in enumerate(self.items):
             try:
+                background = item.get("background") or self.data.get("background")
+                if not background or not Path(background).is_file():
+                    raise ValueError(f"背景图片路径无效：{background or '未设置'}")
                 path = self._render_one(index, item)
                 self.preview_paths[item["id"]] = path
                 with Image.open(path) as source:
@@ -210,6 +227,8 @@ class PosterSelector:
                 image_label.pack(fill="both", expand=True, pady=5)
                 image_label.bind("<Button-1>", lambda _e, value=item["id"]: self._select(value))
                 ttk.Label(card, text=item["text"], wraplength=500).pack(anchor="w")
+                ttk.Label(card, text=f"艺术方向：{item.get('art_style', '未注明')}｜季节：{item.get('season', '未注明')}", wraplength=500).pack(anchor="w")
+                ttk.Label(card, text=f"视觉概念：{item.get('visual_concept', '—')}", wraplength=500).pack(anchor="w")
                 ttk.Label(card, text=f"设计说明：{item.get('reason', '—')}", wraplength=500).pack(anchor="w", pady=(3, 0))
                 ttk.Label(card, text=f"对应行为：{item.get('behavior', '—')}", wraplength=500).pack(anchor="w")
                 card.bind("<Button-1>", lambda _e, value=item["id"]: self._select(value))
