@@ -7,7 +7,10 @@ from __future__ import annotations
 LAYOUT_PRESETS = {
     "desktop_wallpaper": {"title": {"x": .06, "y": .06, "max_width_ratio": .30, "align": "left"},
                         "body": {"x": .06, "y": .115, "max_width_ratio": .26, "align": "left"},
-                        "frame": "none"},
+                        "frame": {"style": "desktop_fine", "padding_x": 16, "padding_y": 10, "width": 1, "radius": 8}},
+    "desktop_wallpaper_right": {"title": {"x": .66, "y": .06, "max_width_ratio": .30, "align": "left"},
+                              "body": {"x": .66, "y": .115, "max_width_ratio": .26, "align": "left"},
+                              "frame": {"style": "desktop_fine", "padding_x": 16, "padding_y": 10, "width": 1, "radius": 8}},
     "garden": {"title": {"x": .08, "y": .10, "max_width_ratio": .42, "align": "left"},
                "body": {"x": .08, "y": .62, "max_width_ratio": .48, "align": "left"},
                "frame": "garden_plaque"},
