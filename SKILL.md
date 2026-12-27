@@ -1119,3 +1119,20 @@ python renderer.py --config config.example.json --output output/wallpaper.png
 - [ ] 每条候选通过反套路评审；低于单项门槛或存在牵强隐喻时返工/淘汰。
 - [ ] 对照系列历史与本批候选检查素材、隐喻、句式和结构重复。
 - [ ] 只将安全准确、文化可信、自然顺口、动作清楚的候选交给视觉制作阶段。
+
+
+## 19.0 本地 Pillow 字体与装饰框设计专家团（V3.7.0）
+
+本地 Pillow 不再被视为简单文字叠加器。每次进入排版阶段，启用独立的 8 角色专家团：字体设计、版式设计、装饰框设计、材质视觉、色彩对比度、中文排版、锁屏适配、渲染工程。角色是 Skill 内部 AI 评审职责，不代表真实外部专家认证。
+
+**设计流程：**
+1. 根据安全主题、苏州文化意象、艺术风格和背景留白制定 typography brief。
+2. 字体专家确定主标题/副标题/正文的字体风格、字重、字号和层级；中文排版专家核验标点、换行、行距和溢出。
+3. 装饰框与材质专家设计标题牌匾、双线框、几何角线、宣纸/磨砂面板等，禁止无意义地给每张图套同一个矩形框。
+4. 色彩专家检查文字和底板对比度；锁屏适配专家检查图标安全区、裁切和观看距离。
+5. 渲染工程专家将设计转为候选 layout 的 frame 参数，由 Pillow 本地绘制；预览和高清导出必须使用同一 renderer。
+6. 最终评审检查设计是否服务于文案和背景、是否遮挡地标、是否过度装饰。未达到可读性和视觉统一要求时返工。
+
+**可用 frame 样式：** garden_plaque、oriental_plaque、rice_paper、glass、tech、cinematic、double_line、none。候选可在 layout.frame 中自定义 style、padding_x、padding_y、width、radius、inset、fill、outline。模型明确给出的 frame 配置优先；未指定时本地选择器按艺术方向选择缺省样式。旧候选 JSON 保持兼容。
+
+详细实现与配置见 [docs/V3.7.0-PILLOW-TYPOGRAPHY-FRAME-SYSTEM.md](docs/V3.7.0-PILLOW-TYPOGRAPHY-FRAME-SYSTEM.md)。

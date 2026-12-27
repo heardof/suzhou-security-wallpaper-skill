@@ -96,6 +96,21 @@ def candidate_layout(data, item, index, font):
     layout.setdefault("stroke_fill", "#17212B")
     layout.setdefault("stroke_width", 1)
     layout.setdefault("line_spacing", 1.16)
+    # A visual frame is part of the composition; explicit model settings win.
+    style_hint = str(item.get("art_style", "")).lower()
+    if any(token in style_hint for token in ("科技", "赛博", "tech", "digital", "未来")):
+        frame_style = "tech"
+    elif any(token in style_hint for token in ("电影", "cinematic", "概念艺术", "史诗")):
+        frame_style = "cinematic"
+    elif any(token in style_hint for token in ("水墨", "工笔", "新国风", "宣纸", "国风插画")):
+        frame_style = "rice_paper"
+    elif any(token in style_hint for token in ("幻想", "奇幻", "东方幻想", "oriental fantasy")):
+        frame_style = "oriental_plaque"
+    elif any(token in style_hint for token in ("3d", "三维", "写实", "现代")):
+        frame_style = "glass"
+    else:
+        frame_style = "garden_plaque"
+    layout.setdefault("frame", {"style": frame_style, "padding_x": 28, "padding_y": 20, "width": 2})
     layout["text"] = item["text"]
     layout["font"] = font
     return layout

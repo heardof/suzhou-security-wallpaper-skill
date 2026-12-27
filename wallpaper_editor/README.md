@@ -81,3 +81,26 @@ python series_memory.py record --history series_history.json --record completed_
 - **方法迁移**：学习参考图的表达结构、节奏、文化意象与员工行为连接方式，围绕本期主题重新创作，并明确标注为新文案。
 
 两类候选都要经过安全审校，并真实合成到完整海报预览中。最终导出前逐字核对参考转录、审定文案、候选数据、预览和 PNG，确保没有漏标题、漏条目或文字层未渲染。详见主 Skill 第 6.2.3 节。
+
+
+## Pillow 字体与装饰框设计系统（V3.7.0）
+
+每个候选的 `layout` 可包含 `frame`：
+
+```json
+{
+  "frame": {
+    "style": "garden_plaque",
+    "padding_x": 28,
+    "padding_y": 20,
+    "width": 2,
+    "radius": 14,
+    "fill": "#17251FCC",
+    "outline": "#D8C18A"
+  }
+}
+```
+
+样式：`garden_plaque`（园林题签）、`oriental_plaque`（东方牌匾）、`rice_paper`（宣纸面板）、`glass`（磨砂玻璃）、`tech`（科技角线）、`cinematic`（电影标题框）、`double_line`（双线框）、`none`（无框）。未提供 frame 时，完整海报选择器按候选 `art_style` 设置缺省框；显式配置优先。预览与最终导出使用相同 Pillow renderer。
+
+详见 [V3.7.0 设计规范](../docs/V3.7.0-PILLOW-TYPOGRAPHY-FRAME-SYSTEM.md)。
