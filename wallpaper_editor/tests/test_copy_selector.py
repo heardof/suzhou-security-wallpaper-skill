@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from copy_selector import load_candidates, build_layout_config, candidate_layout
+from copy_selector import load_candidates, build_layout_config, candidate_layout, candidate_layers
 
 
 class CopySelectorTests(unittest.TestCase):
@@ -77,6 +77,40 @@ class CopySelectorTests(unittest.TestCase):
         self.assertEqual(layer["text"], item["text"])
         self.assertIn("fill", layer)
         self.assertIn("max_width_ratio", layer)
+
+    def test_multi_layer_candidate_uses_role_fonts_and_only_frames_title(self):
+        data = {
+            "font_catalog": {
+                "title": "title.ttf",
+                "subtitle": "subtitle.ttf",
+                "body": "body.ttf",
+                "signature": "signature.ttf"
+            },
+            "candidates": [{
+                "id": "multi", "direction": "多层", "text": "标题",
+                "text_layers": [
+                    {"text": "标题", "typography_role": "title", "x": 0.1, "y": 0.1},
+                    {"text": "副标题", "typography_role": "subtitle", "x": 0.1, "y": 0.2},
+                    {"text": "正文", "typography_role": "body", "x": 0.1, "y": 0.3},
+                    {"text": "落款", "typography_role": "signature", "x": 0.1, "y": 0.8}
+                ]
+            }]
+        }
+        layers = candidate_layers(data, data["candidates"][0], 0, "fallback.ttf")
+        self.assertEqual([layer["typography_role"] for layer in layers],
+                         ["title", "subtitle", "body", "signature"])
+        self.assertEqual([layer["font"] for layer in layers],
+                         ["title.ttf", "subtitle.ttf", "body.ttf", "signature.ttf"])
+        self.assertIn("frame", layers[0])
+        self.assertNotIn("frame", layers[1])
+        self.assertNotIn("frame", layers[2])
+        self.assertNotIn("frame", layers[3])
+
+    def test_legacy_single_layer_defaults_to_title_role(self):
+        data = self.sample()
+        config = build_layout_config(data, "a", "fallback.ttf")
+        self.assertEqual(config["text_layers"][0]["typography_role"], "title")
+        self.assertEqual(config["text_layers"][0]["font"], "fallback.ttf")
 
     def test_model_layout_overrides_fallback_position(self):
         data = self.sample()
