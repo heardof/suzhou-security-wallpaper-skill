@@ -10,7 +10,11 @@
   "candidates": [
     {
       "id": "c1",
-      "direction": "日常行为提醒",
+      "direction": "电影概念艺术｜冬季",
+      "art_style": "电影概念艺术",
+      "season": "冬季",
+      "visual_concept": "雪夜园林中的暖光花窗象征屏幕边界，冷暖光影形成视觉叙事。",
+      "background": "assets/winter_cinematic_concept.png",
       "text": "人离屏锁，安全不打烊。",
       "reason": "短句适合夜景留白，读起来直接。",
       "behavior": "离开工位时锁定电脑屏幕。",
@@ -29,7 +33,11 @@
     },
     {
       "id": "c2",
-      "direction": "苏州文化融合",
+      "direction": "新国风数字插画｜冬季",
+      "art_style": "新国风数字插画",
+      "season": "冬季",
+      "visual_concept": "以工笔线条和数字绘景表现雪后苏州园林，花窗与屏幕隐私形成呼应。",
+      "background": "assets/winter_new_chinese_illustration.png",
       "text": "枫桥夜泊守平安，离席锁屏记心间。",
       "reason": "借用枫桥夜景意象，同时落到离席锁屏动作。",
       "behavior": "暂时离开座位前锁屏。",
@@ -48,7 +56,11 @@
     },
     {
       "id": "c3",
-      "direction": "极简醒目",
+      "direction": "高级 3D 艺术渲染｜冬季",
+      "art_style": "高级 3D 艺术渲染",
+      "season": "冬季",
+      "visual_concept": "以半透明材质与精细空间光照塑造具有边界感的园林花窗。",
+      "background": "assets/winter_3d_art_render.png",
       "text": "暂离一步，锁屏一步。",
       "reason": "字数短，适合远距离快速阅读。",
       "behavior": "每次暂离工位都锁屏。",
