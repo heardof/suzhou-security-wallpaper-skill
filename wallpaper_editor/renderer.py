@@ -163,8 +163,17 @@ def render(config, output_path, size=None):
                                       align=align, stroke_width=stroke_width)
         if bbox[0] < 0 or bbox[1] < 0 or bbox[2] > width or bbox[3] > height:
             raise ValueError(f"Text layer {index + 1} exceeds canvas bounds: {bbox}")
+        # Reject frames that would be clipped; keep text and ornament fully on-canvas.
+        frame = layer.get("frame")
+        if frame:
+            frame_options = {"style": frame} if isinstance(frame, str) else frame
+            if frame_options.get("style", "none") != "none":
+                pad_x = max(2, round(float(frame_options.get("padding_x", 28)) * scale))
+                pad_y = max(2, round(float(frame_options.get("padding_y", 22)) * scale))
+                if bbox[0] - pad_x < 0 or bbox[1] - pad_y < 0 or bbox[2] + pad_x > width or bbox[3] + pad_y > height:
+                    raise ValueError(f"Text frame {index + 1} exceeds canvas bounds; adjust x/y or frame padding")
         # Frame is rendered first on the same overlay, so text remains crisp above it.
-        _draw_frame(draw, bbox, layer.get("frame"), scale)
+        _draw_frame(draw, bbox, frame, scale)
         fill = _hex_color(layer.get("fill", "#FFFFFF"))
         stroke = _hex_color(layer.get("stroke_fill", "#000000"))
         draw.multiline_text((x, y), wrapped, font=font, fill=fill, spacing=spacing,
