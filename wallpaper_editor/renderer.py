@@ -146,12 +146,19 @@ def _draw_ornament(draw, bbox, ornament, color, scale):
     unit = max(2, round(8 * scale))
     line = max(1, round(1.5 * scale))
     if style == "cloud_corners":
-        # Three connected arcs suggest a restrained ruyi-cloud silhouette.
+        # Three rounded cloud lobes. Ellipse bounds are normalized for all corners.
         for x, y, sx, sy in ((x0,y0,1,1),(x1,y0,-1,1),(x0,y1,1,-1),(x1,y1,-1,-1)):
-            draw.arc((x, y, x+sx*unit*3, y+sy*unit*2), start=0 if sx*sy > 0 else 180,
-                     end=180 if sx*sy > 0 else 360, fill=color, width=line)
-            draw.arc((x+sx*unit, y+sy*unit//2, x+sx*unit*3, y+sy*unit*2),
-                     start=180, end=350, fill=color, width=line)
+            centers = ((x + sx*unit, y + sy*unit),
+                       (x + sx*unit*2, y + sy*round(unit*0.55)),
+                       (x + sx*unit*3, y + sy*unit))
+            radius = max(2, round(unit*0.65))
+            for cx, cy in centers:
+                draw.ellipse((cx-radius, cy-radius, cx+radius, cy+radius),
+                             outline=color, width=line)
+            draw.line((centers[0][0], centers[0][1], centers[1][0], centers[1][1]),
+                      fill=color, width=line)
+            draw.line((centers[1][0], centers[1][1], centers[2][0], centers[2][1]),
+                      fill=color, width=line)
     elif style == "key_fret":
         length = unit * 3
         for x, y, sx, sy in ((x0,y0,1,1),(x1,y0,-1,1),(x0,y1,1,-1),(x1,y1,-1,-1)):
