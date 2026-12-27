@@ -114,8 +114,10 @@ class Editor:
             bg=Path(self.config["background"])
             if not bg.is_absolute(): self.config["background"]=str((base/bg).resolve())
             for layer in self.config.get("text_layers",[]):
-                font=Path(layer.get("font",""))
-                if str(font) and not font.is_absolute(): layer["font"]=str((base/font).resolve())
+                font_value=layer.get("font","")
+                if font_value:
+                    font=Path(font_value)
+                    if not font.is_absolute(): layer["font"]=str((base/font).resolve())
             self.preview(); self._refresh_layers()
         except Exception as exc:messagebox.showerror("配置读取失败",str(exc))
 
