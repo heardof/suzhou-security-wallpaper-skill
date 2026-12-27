@@ -1,7 +1,7 @@
 ---
 name: suzhou-security-wallpaper
 description: 通过信息安全宣传专家团策划、审核和制作具有苏州地域特色的企业信息安全 Windows 登录锁屏壁纸，优先面向 AD/GPO 统一分发。强调安全知识准确、员工行为可执行、视觉品质高级、中文文字精确和部署适配。
-version: 3.6.0
+version: 3.9.0
 language: zh-CN
 ---
 
@@ -1154,3 +1154,14 @@ python renderer.py --config config.example.json --output output/wallpaper.png
 **传统纹样：**可组合 cloud_corners（如意云头）、key_fret（回纹）、lotus_corners（莲瓣）和 seal_mark（抽象几何印记）。seal_mark 只能作装饰，不得伪造企业公章、机构印章或认证标志。纹样必须克制、服务版式，不得遮挡文案和真实地标。
 
 详细配置见 [docs/V3.8.0-PRO-FONTS-AND-ORNAMENT-LIBRARY.md](docs/V3.8.0-PRO-FONTS-AND-ORNAMENT-LIBRARY.md)。
+
+
+## V3.9.0 专业组件与构图引擎
+
+- 每套完整海报方案应根据背景留白和传播层级选择构图方向，不得仅更换边框冒充版式变化。
+- 可组合独立牌匾、信息卡片、分隔线和角花；组件使用归一化坐标，必须留在画布内。
+- 文字层可选择横排或竖排中文。竖排时逐字自上而下，换行后从右向左分列；需检查标点、字距和阅读方向。
+- 园林、新国风、现代科技、电影概念、东方幻想可参考 `wallpaper_editor/poster_layout.py` 中的构图预设，但必须结合实际背景重新调整，不能机械套用。
+- 选择器预览和最终导出必须使用相同组件配置与 Pillow 渲染路径。
+- 组件边界校验不等于自动避让；不得声称程序已自动识别背景主体或解决所有视觉重叠。设计评审仍需检查组件与文字、地标、锁屏 UI 的冲突。
+- 详细配置见 `docs/V3.9.0-POSTER-COMPONENT-AND-LAYOUT-ENGINE.md`。
