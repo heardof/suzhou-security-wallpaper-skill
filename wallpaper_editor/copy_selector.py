@@ -37,6 +37,11 @@ def load_candidates(path):
         bg = Path(background)
         if not bg.is_absolute():
             data["background"] = str((source.parent / bg).resolve())
+    font_value = data.get("font", "")
+    if font_value:
+        font_path = Path(font_value)
+        if not font_path.is_absolute():
+            data["font"] = str((source.parent / font_path).resolve())
     data["_source_dir"] = str(source.parent)
     return data
 
@@ -171,7 +176,7 @@ class PosterSelector:
             "canvas": {"width": 1920, "height": 1080},
             "text_layers": [candidate_layout(self.data, item, index, self.font)]
         }
-        output = Path(self.preview_dir.name) / f"{item['id']}.png"
+        output = Path(self.preview_dir.name) / f"preview-{index}.png"
         render(config, output, (960, 540))
         return output
 
