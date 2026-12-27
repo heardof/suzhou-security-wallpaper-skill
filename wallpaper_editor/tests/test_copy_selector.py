@@ -74,7 +74,7 @@ class CopySelectorTests(unittest.TestCase):
         data = self.sample()
         data["display_mode"] = "desktop_wallpaper"
         item = {"id": "desk", "direction": "桌面", "text": "一侧小标语",
-                "layout": {"x": 0.5, "y": 0.12}}
+                "layout": {"x": 0.5, "y": 0.12, "typography_role": "title"}}
         layer = candidate_layout(data, item, 0, "font.ttf")
         self.assertEqual(layer["x"], 0.06)
         self.assertEqual(layer["align"], "left")
@@ -86,7 +86,7 @@ class CopySelectorTests(unittest.TestCase):
         data = self.sample()
         data["display_mode"] = "desktop_wallpaper"
         item = {"id": "desk", "direction": "桌面", "text": "靠右排版",
-                "text_side": "right", "layout": {"x": 0.06}}
+                "text_side": "right", "layout": {"x": 0.06, "typography_role": "title"}}
         layer = candidate_layout(data, item, 0, "font.ttf")
         self.assertEqual(layer["x"], 0.66)
         self.assertEqual(layer["align"], "left")
@@ -97,13 +97,14 @@ class CopySelectorTests(unittest.TestCase):
         data["display_mode"] = "desktop_wallpaper"
         data["text_side"] = "right"
         item = {"id": "desk", "direction": "桌面", "text": "靠右排版",
-                "layout": {"x": 0.06}}
+                "layout": {"x": 0.06, "typography_role": "title"}}
         layer = candidate_layout(data, item, 0, "font.ttf")
         self.assertEqual(layer["x"], 0.66)
 
     def test_desktop_wallpaper_mode_is_kept_in_preview_and_export_config(self):
         data = self.sample()
         data["display_mode"] = "desktop_wallpaper"
+        data["candidates"][0]["layout"]["x"] = 0.5
         config = build_layout_config(data, "a", "font.ttf")
         self.assertEqual(config["display_mode"], "desktop_wallpaper")
         self.assertEqual(config["text_layers"][0]["x"], 0.06)
