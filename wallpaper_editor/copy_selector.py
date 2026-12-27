@@ -133,6 +133,26 @@ def candidate_layout(data, item, index, font):
     return layout
 
 
+def candidate_layers(data, item, index, fallback_font):
+    """Build one or more independently styled text layers for a poster."""
+    source_layers = item.get("text_layers")
+    if source_layers is None:
+        source_layers = [item.get("layout", {}) | {"text": item["text"]}]
+    if not isinstance(source_layers, list) or not source_layers:
+        raise ValueError(f"候选 {item['id']} 的 text_layers 必须是非空数组")
+    result = []
+    for layer_index, source in enumerate(source_layers):
+        if not isinstance(source, dict) or not str(source.get("text", "")).strip():
+            raise ValueError(f"候选 {item['id']} 的第 {layer_index + 1} 个文字层缺少 text")
+        layer_item = dict(item)
+        layer_item["text"] = source["text"]
+        layer_item["layout"] = dict(source)
+        # A single-layer legacy candidate keeps its old layout fallback index.
+        layout = candidate_layout(data, layer_item, index + layer_index, fallback_font)
+        result.append(layout)
+    return result
+
+
 def build_layout_config(data, selected_id, font=None):
     selected = [item for item in data["candidates"] if item["id"] == selected_id]
     if len(selected) != 1:
@@ -156,7 +176,7 @@ def build_layout_config(data, selected_id, font=None):
         "font_catalog": data.get("font_catalog", {}),
         "selected_poster_id": selected_id,
         "selected_copy_ids": [selected_id],
-        "text_layers": [candidate_layout(data, selected[0], selected_index, font)]
+        "text_layers": candidate_layers(data, selected[0], selected_index, font)
     }
 
 
@@ -221,7 +241,8 @@ class PosterSelector:
         config = {
             "background": item.get("background") or self.data.get("background"),
             "canvas": {"width": 1920, "height": 1080},
-            "text_layers": [candidate_layout(self.data, item, index, self.font)]
+            "font_catalog": self.data.get("font_catalog", {}),
+            "text_layers": candidate_layers(self.data, item, index, self.font)
         }
         output = Path(self.preview_dir.name) / f"preview-{index}.png"
         render(config, output, (960, 540))
