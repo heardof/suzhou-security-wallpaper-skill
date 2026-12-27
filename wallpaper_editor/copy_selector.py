@@ -102,7 +102,11 @@ def candidate_layout(data, item, index, font):
     fallback = fallbacks[index % len(fallbacks)]
     for key, value in fallback.items():
         layout.setdefault(key, value)
-    layout.setdefault("font_size", 68 if len(item["text"]) <= 14 else 56)
+    role = layout.get("typography_role", "body")
+    if role not in ("title", "subtitle", "body", "signature"):
+        raise ValueError(f"候选 {item['id']} 的 typography_role 无效：{role}")
+    role_sizes = {"title": 76, "subtitle": 46, "body": 54, "signature": 30}
+    layout.setdefault("font_size", role_sizes[role] if role != "body" else (68 if len(item["text"]) <= 14 else 56))
     layout.setdefault("fill", "#FFFFFF")
     layout.setdefault("stroke_fill", "#17212B")
     layout.setdefault("stroke_width", 1)
@@ -122,10 +126,12 @@ def candidate_layout(data, item, index, font):
     else:
         frame_style = "garden_plaque"
     layout.setdefault("frame", {"style": frame_style, "padding_x": 28, "padding_y": 20, "width": 2})
+    if isinstance(layout["frame"], dict):
+        ornaments = {"garden_plaque": "key_fret", "oriental_plaque": "cloud_corners",
+                     "rice_paper": "lotus_corners", "glass": "none", "tech": "none",
+                     "cinematic": "none", "double_line": "key_fret"}
+        layout["frame"].setdefault("ornament", ornaments.get(frame_style, "none"))
     layout["text"] = item["text"]
-    role = layout.get("typography_role", "body")
-    if role not in ("title", "subtitle", "body", "signature"):
-        raise ValueError(f"候选 {item['id']} 的 typography_role 无效：{role}")
     # Candidate-specific font wins, then role catalog, then the user-selected fallback.
     role_font = data.get("font_catalog", {}).get(role)
     layout.setdefault("font", role_font or font)
