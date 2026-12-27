@@ -1,0 +1,61 @@
+{
+  "background": "assets/background.jpg",
+  "theme": "屏幕与工作站安全：离开工位及时锁屏",
+  "image_analysis": {
+    "scene": "冬季苏州河道与古桥夜景",
+    "mood": "安静、温暖的夜色",
+    "composition": "桥体位于画面右侧，左侧水面较暗且相对简洁",
+    "text_safe_area": "画面左侧水面区域；仍需按实际锁屏 UI 验证"
+  },
+  "candidates": [
+    {
+      "id": "c1",
+      "direction": "日常行为提醒",
+      "text": "人离屏锁，安全不打烊。",
+      "reason": "短句适合夜景留白，读起来直接。",
+      "behavior": "离开工位时锁定电脑屏幕。",
+      "recommended": true
+    },
+    {
+      "id": "c2",
+      "direction": "苏州文化融合",
+      "text": "枫桥夜泊守平安，离席锁屏记心间。",
+      "reason": "借用枫桥夜景意象，同时落到离席锁屏动作。",
+      "behavior": "暂时离开座位前锁屏。",
+      "recommended": false
+    },
+    {
+      "id": "c3",
+      "direction": "极简醒目",
+      "text": "暂离一步，锁屏一步。",
+      "reason": "字数短，适合远距离快速阅读。",
+      "behavior": "每次暂离工位都锁屏。",
+      "recommended": false
+    },
+    {
+      "id": "c4",
+      "direction": "同事式温馨提醒",
+      "text": "起身去忙之前，别忘了先锁屏。",
+      "reason": "贴近办公室日常说话方式，不带训斥语气。",
+      "behavior": "离开座位前先锁屏。",
+      "recommended": false
+    },
+    {
+      "id": "c5",
+      "direction": "节奏对仗",
+      "text": "人走屏锁，资料不露。",
+      "reason": "节奏紧凑，同时提醒屏幕信息保护。",
+      "behavior": "离开工位锁屏，避免屏幕内容被旁人看到。",
+      "recommended": false
+    },
+    {
+      "id": "c6",
+      "direction": "信任与责任",
+      "text": "守好眼前一方屏，护好工作每份信。",
+      "reason": "适合较安静、留白充足的画面，偏品牌传播语气。",
+      "behavior": "离开时锁屏，保护工作信息。",
+      "recommended": false
+    }
+  ],
+  "selected_ids": []
+}
