@@ -1,6 +1,6 @@
 import unittest
 from PIL import Image, ImageDraw
-from poster_layout import LAYOUT_PRESETS, component_bbox, draw_components, preset_for_style
+from poster_layout import (LAYOUT_PRESETS, component_bbox, draw_components,\n                            preset_for_style, default_font_size)
 
 
 class PosterLayoutTests(unittest.TestCase):
@@ -10,6 +10,20 @@ class PosterLayoutTests(unittest.TestCase):
         preset = preset_for_style("garden")
         preset["title"]["x"] = 0.99
         self.assertNotEqual(preset["title"]["x"], LAYOUT_PRESETS["garden"]["title"]["x"])
+
+    def test_desktop_wallpaper_preset_is_unframed_and_reserved_for_small_copy(self):
+        preset = preset_for_style("desktop_wallpaper")
+        self.assertEqual(preset["frame"], "none")
+        self.assertLessEqual(preset["title"]["max_width_ratio"], .30)
+        self.assertLessEqual(preset["body"]["max_width_ratio"], .26)
+
+    def test_desktop_wallpaper_default_typography_scales_by_canvas_height(self):
+        self.assertEqual(default_font_size("desktop_wallpaper", "title", 1080), 32)
+        self.assertEqual(default_font_size("desktop_wallpaper", "subtitle", 1080), 20)
+        self.assertEqual(default_font_size("desktop_wallpaper", "body", 1080), 18)
+        self.assertEqual(default_font_size("desktop_wallpaper", "signature", 1080), 14)
+        self.assertEqual(default_font_size("desktop_wallpaper", "title", 2160), 64)
+        self.assertIsNone(default_font_size("windows_lock_screen", "title", 1080))
 
     def test_component_bounds_are_normalized(self):
         self.assertEqual(component_bbox({"x": .1, "y": .2, "width": .3, "height": .4}, 1000, 500),
