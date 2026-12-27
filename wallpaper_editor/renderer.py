@@ -1,10 +1,25 @@
-"""Deterministic wallpaper compositor. No network or AI calls."""
+"""Deterministic Pillow wallpaper compositor with designed typography frames.
+
+All drawing is local and deterministic: no network, model, or image-generation calls.
+"""
 from __future__ import annotations
 import argparse
 import json
 import os
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+
+
+FRAME_PRESETS = {
+    "none": {"panel": None, "border": None},
+    "garden_plaque": {"panel": "#17251FCC", "border": "#D8C18A"},
+    "oriental_plaque": {"panel": "#211A2BCC", "border": "#D9BD83"},
+    "rice_paper": {"panel": "#F3E8D0E8", "border": "#9A7047"},
+    "glass": {"panel": "#101D2ACC", "border": "#A9D8E8"},
+    "tech": {"panel": "#071B2DDD", "border": "#56D6E8"},
+    "cinematic": {"panel": "#090D16D9", "border": "#D8B66A"},
+    "double_line": {"panel": "#101820C9", "border": "#D8C18A"},
+}
 
 
 def _resolve(base: Path, value: str) -> Path:
@@ -52,6 +67,64 @@ def _wrap_text(draw, text, font, max_width):
     return "\n".join(lines)
 
 
+def _draw_frame(draw, bbox, frame, scale):
+    """Draw a style-aware panel and ornamental frame around the measured text block."""
+    if not frame or frame is False:
+        return
+    if isinstance(frame, str):
+        frame = {"style": frame}
+    style = frame.get("style", "none")
+    if style not in FRAME_PRESETS:
+        raise ValueError("Unknown frame style: " + str(style))
+    if style == "none":
+        return
+
+    pad_x = max(2, round(float(frame.get("padding_x", 28)) * scale))
+    pad_y = max(2, round(float(frame.get("padding_y", 22)) * scale))
+    x0, y0, x1, y1 = bbox
+    box = (x0 - pad_x, y0 - pad_y, x1 + pad_x, y1 + pad_y)
+    panel = _hex_color(frame.get("fill", FRAME_PRESETS[style]["panel"]))
+    border = _hex_color(frame.get("outline", FRAME_PRESETS[style]["border"]))
+    width = max(1, round(float(frame.get("width", 2)) * scale))
+    radius = max(4, round(float(frame.get("radius", 14)) * scale))
+    inset = max(3, round(float(frame.get("inset", 7)) * scale))
+
+    if panel[3] > 0:
+        if style in ("rice_paper", "glass"):
+            draw.rounded_rectangle(box, radius=radius, fill=panel)
+        else:
+            draw.rectangle(box, fill=panel)
+
+    if style in ("garden_plaque", "oriental_plaque", "rice_paper", "glass"):
+        draw.rounded_rectangle(box, radius=radius, outline=border, width=width)
+        if style in ("garden_plaque", "oriental_plaque"):
+            inner = (box[0] + inset, box[1] + inset, box[2] - inset, box[3] - inset)
+            draw.rounded_rectangle(inner, radius=max(2, radius - inset), outline=border, width=max(1, width // 2))
+            # Small corner studs create a crafted plaque rather than a generic box.
+            dot = max(2, round(3 * scale))
+            for px in (box[0] + inset, box[2] - inset):
+                for py in (box[1] + inset, box[3] - inset):
+                    draw.ellipse((px-dot, py-dot, px+dot, py+dot), fill=border)
+    elif style == "double_line":
+        draw.rectangle(box, outline=border, width=width)
+        inner = (box[0] + inset, box[1] + inset, box[2] - inset, box[3] - inset)
+        draw.rectangle(inner, outline=border, width=max(1, width // 2))
+    elif style == "tech":
+        draw.rectangle(box, outline=border, width=width)
+        arm = max(10, round(24 * scale))
+        # Deliberately broken corner lines give a restrained technical HUD frame.
+        for x, y, sx, sy in ((box[0],box[1],1,1),(box[2],box[1],-1,1),(box[0],box[3],1,-1),(box[2],box[3],-1,-1)):
+            draw.line((x, y, x + sx*arm, y), fill=border, width=width*2)
+            draw.line((x, y, x, y + sy*arm), fill=border, width=width*2)
+    elif style == "cinematic":
+        draw.line((box[0], box[1], box[2], box[1]), fill=border, width=width)
+        draw.line((box[0], box[3], box[2], box[3]), fill=border, width=width)
+        # Short end caps, not a full heavy box.
+        cap = max(8, round(18 * scale))
+        draw.line((box[0], box[1], box[0], box[1]+cap), fill=border, width=width)
+        draw.line((box[2], box[3]-cap, box[2], box[3]), fill=border, width=width)
+
+
 def render(config, output_path, size=None):
     base = Path(config.get("_base_dir", "."))
     bg_path = _resolve(base, config["background"])
@@ -85,15 +158,17 @@ def render(config, output_path, size=None):
         wrapped = _wrap_text(draw, text, font, max_width)
         spacing = max(0, round(font_size * (float(layer.get("line_spacing", 1.2)) - 1)))
         stroke_width = max(0, round(int(layer.get("stroke_width", 0)) * scale))
+        align = layer.get("align", "left")
         bbox = draw.multiline_textbbox((x, y), wrapped, font=font, spacing=spacing,
-                                      align=layer.get("align", "left"), stroke_width=stroke_width)
+                                      align=align, stroke_width=stroke_width)
         if bbox[0] < 0 or bbox[1] < 0 or bbox[2] > width or bbox[3] > height:
             raise ValueError(f"Text layer {index + 1} exceeds canvas bounds: {bbox}")
+        # Frame is rendered first on the same overlay, so text remains crisp above it.
+        _draw_frame(draw, bbox, layer.get("frame"), scale)
         fill = _hex_color(layer.get("fill", "#FFFFFF"))
         stroke = _hex_color(layer.get("stroke_fill", "#000000"))
         draw.multiline_text((x, y), wrapped, font=font, fill=fill, spacing=spacing,
-                            align=layer.get("align", "left"), stroke_width=stroke_width,
-                            stroke_fill=stroke)
+                            align=align, stroke_width=stroke_width, stroke_fill=stroke)
     image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -102,7 +177,7 @@ def render(config, output_path, size=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Render wallpaper text layers onto an existing background.")
+    parser = argparse.ArgumentParser(description="Render wallpaper text layers and designed frames.")
     parser.add_argument("--config", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--sizes", nargs="*", help="Optional sizes such as 1920x1080 3840x2160")
