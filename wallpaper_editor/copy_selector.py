@@ -191,7 +191,8 @@ def build_layout_config(data, selected_id, font=None):
         "font_catalog": data.get("font_catalog", {}),
         "selected_poster_id": selected_id,
         "selected_copy_ids": [selected_id],
-        "text_layers": candidate_layers(data, selected[0], selected_index, font)
+        "text_layers": candidate_layers(data, selected[0], selected_index, font),
+        "components": selected[0].get("components", [])
     }
 
 
@@ -257,7 +258,8 @@ class PosterSelector:
             "background": item.get("background") or self.data.get("background"),
             "canvas": {"width": 1920, "height": 1080},
             "font_catalog": self.data.get("font_catalog", {}),
-            "text_layers": candidate_layers(self.data, item, index, self.font)
+            "text_layers": candidate_layers(self.data, item, index, self.font),
+            "components": item.get("components", [])
         }
         output = Path(self.preview_dir.name) / f"preview-{index}.png"
         render(config, output, (960, 540))
