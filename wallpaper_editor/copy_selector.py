@@ -1,14 +1,18 @@
-"""Local visual selector for AI-authored wallpaper copy candidates.
+"""Full-poster preview selector for AI-authored wallpaper designs.
 
-This utility displays a background and a candidate JSON file. It does not analyze
-images, generate copy, call a model, or access the network.
+The model analyzes the image and writes copy/layout metadata. This local utility
+composites each candidate onto the background, lets the user choose a complete
+poster, and exports the selected deterministic layout. It never calls a model
+or accesses the network.
 """
 import argparse
 import json
+import tempfile
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from PIL import Image, ImageTk
+from renderer import render
 
 
 def load_candidates(path):
@@ -26,36 +30,74 @@ def load_candidates(path):
         if item["id"] in seen:
             raise ValueError("候选 id 必须唯一")
         seen.add(item["id"])
+        if "layout" in item and not isinstance(item["layout"], dict):
+            raise ValueError("候选 layout 必须是对象")
     background = data.get("background", "")
     if background:
         bg = Path(background)
         if not bg.is_absolute():
             data["background"] = str((source.parent / bg).resolve())
+    font_value = data.get("font", "")
+    if font_value:
+        font_path = Path(font_value)
+        if not font_path.is_absolute():
+            data["font"] = str((source.parent / font_path).resolve())
     data["_source_dir"] = str(source.parent)
     return data
 
 
-def build_layout_config(data, selected_ids, font="", font_size=56):
-    selected = [item for item in data["candidates"] if item["id"] in selected_ids]
-    if not selected:
-        raise ValueError("请至少选择一条文案")
-    if len(selected) > 3:
-        raise ValueError("一次最多选择 3 条文案，避免壁纸信息过载")
+def find_default_font():
+    candidates = [
+        Path("C:/Windows/Fonts/msyh.ttc"),
+        Path("C:/Windows/Fonts/msyh.ttf"),
+        Path("C:/Windows/Fonts/simhei.ttf"),
+        Path("/System/Library/Fonts/PingFang.ttc"),
+        Path("/System/Library/Fonts/STHeiti Light.ttc"),
+        Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+        Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
+    ]
+    for path in candidates:
+        if path.is_file():
+            return str(path)
+    return ""
+
+
+def candidate_layout(data, item, index, font):
+    """Build one complete poster layout; model-authored layout wins."""
+    layout = dict(item.get("layout", {}))
+    # Fallback anchors are intentionally varied. For best results the model
+    # should author layout coordinates from the actual image composition.
+    fallbacks = [
+        {"x": 0.07, "y": 0.12, "max_width_ratio": 0.48, "align": "left"},
+        {"x": 0.08, "y": 0.68, "max_width_ratio": 0.58, "align": "left"},
+        {"x": 0.52, "y": 0.16, "max_width_ratio": 0.40, "align": "left"},
+        {"x": 0.08, "y": 0.42, "max_width_ratio": 0.52, "align": "left"},
+        {"x": 0.50, "y": 0.72, "max_width_ratio": 0.42, "align": "center"},
+        {"x": 0.56, "y": 0.42, "max_width_ratio": 0.36, "align": "left"},
+    ]
+    fallback = fallbacks[index % len(fallbacks)]
+    for key, value in fallback.items():
+        layout.setdefault(key, value)
+    layout.setdefault("font_size", 68 if len(item["text"]) <= 14 else 56)
+    layout.setdefault("fill", "#FFFFFF")
+    layout.setdefault("stroke_fill", "#17212B")
+    layout.setdefault("stroke_width", 1)
+    layout.setdefault("line_spacing", 1.16)
+    layout["text"] = item["text"]
+    layout["font"] = font
+    return layout
+
+
+def build_layout_config(data, selected_id, font=None):
+    selected = [item for item in data["candidates"] if item["id"] == selected_id]
+    if len(selected) != 1:
+        raise ValueError("必须且只能选择一张完整海报")
     if not data.get("background"):
         raise ValueError("候选文件没有指定背景图片")
-    layers = []
-    for index, item in enumerate(selected):
-        layers.append({
-            "text": item["text"],
-            "font": font,
-            "font_size": max(12, int(font_size * (1 if index == 0 else 0.62))),
-            "fill": "#FFFFFF",
-            "x": 0.06,
-            "y": 0.10 + index * 0.12,
-            "max_width_ratio": 0.58,
-            "align": "left",
-            "line_spacing": 1.2
-        })
+    selected_index = data["candidates"].index(selected[0])
+    font = font or data.get("font") or find_default_font()
+    if not font:
+        raise ValueError("未找到可用中文字体，请在选择器中指定字体文件")
     return {
         "background": data["background"],
         "canvas": {"width": 1920, "height": 1080},
@@ -65,183 +107,204 @@ def build_layout_config(data, selected_ids, font="", font_size=56):
             {"width": 3840, "height": 2160}
         ],
         "theme": data.get("theme", ""),
-        "selected_copy_ids": selected_ids,
-        "text_layers": layers
+        "selected_poster_id": selected_id,
+        "selected_copy_ids": [selected_id],
+        "text_layers": [candidate_layout(data, selected[0], selected_index, font)]
     }
 
 
-class CopySelector:
+class PosterSelector:
     def __init__(self, root, candidate_path):
         self.root = root
+        self.candidate_path = Path(candidate_path).resolve()
         self.data = load_candidates(candidate_path)
         self.items = self.data["candidates"]
-        self.root.title("壁纸文案候选选择")
-        self.root.geometry("1180x800")
-        self.photo = None
+        self.font = self.data.get("font") or find_default_font()
+        self.selected_id = tk.StringVar(value=str(self.items[0]["id"]))
+        self.preview_dir = tempfile.TemporaryDirectory(prefix="wallpaper-poster-previews-")
+        self.photos = []
+        self.preview_paths = {}
+        self.root.title("完整海报方案选择")
+        self.root.geometry("1360x920")
+        self.root.minsize(1000, 700)
         self._build()
-        self._show_background()
-        self._fill_list()
+        self._render_all()
+        self.root.protocol("WM_DELETE_WINDOW", self._close)
 
     def _build(self):
-        header = ttk.Frame(self.root, padding=8)
+        header = ttk.Frame(self.root, padding=10)
         header.pack(fill="x")
         ttk.Label(header, text="安全主题：", font=("", 10, "bold")).pack(side="left")
         ttk.Label(header, text=self.data.get("theme", "未指定")).pack(side="left")
-        body = ttk.Panedwindow(self.root, orient="horizontal")
-        body.pack(fill="both", expand=True, padx=8, pady=8)
-        left = ttk.Frame(body, padding=6)
-        right = ttk.Frame(body, padding=8)
-        body.add(left, weight=2)
-        body.add(right, weight=3)
-        ttk.Label(left, text="文案候选（可多选，最多 3 条）").pack(anchor="w")
-        self.listbox = tk.Listbox(left, selectmode="extended", height=18, exportselection=False)
-        self.listbox.pack(fill="both", expand=True, pady=5)
-        self.listbox.bind("<<ListboxSelect>>", self._show_detail)
-        edit_frame = ttk.LabelFrame(left, text="编辑当前候选", padding=6)
-        edit_frame.pack(fill="x")
-        self.text_var = tk.StringVar()
-        ttk.Entry(edit_frame, textvariable=self.text_var).pack(fill="x")
-        ttk.Button(edit_frame, text="应用修改", command=self._apply_edit).pack(anchor="e", pady=4)
-        ttk.Button(left, text="重新读取候选 JSON", command=self._reload).pack(fill="x", pady=4)
-        ttk.Label(right, text="背景预览").pack(anchor="w")
-        self.preview = ttk.Label(right, text="未找到背景图片", anchor="center")
-        self.preview.pack(fill="both", expand=True)
-        self.analysis = tk.Text(right, height=5, wrap="word")
-        self.analysis.pack(fill="x", pady=6)
-        self.detail = tk.Text(right, height=9, wrap="word")
-        self.detail.pack(fill="x")
-        bottom = ttk.Frame(self.root, padding=8)
+        ttk.Label(header, text="选择一张已经排好文案的完整海报：").pack(side="left", padx=(24, 4))
+        ttk.Button(header, text="选择中文字体", command=self._choose_font).pack(side="right")
+
+        self.font_label = ttk.Label(self.root, text=f"预览字体：{self.font or '未设置（请指定中文字体）'}")
+        self.font_label.pack(anchor="w", padx=12)
+
+        outer = ttk.Frame(self.root)
+        outer.pack(fill="both", expand=True, padx=10, pady=8)
+        self.canvas = tk.Canvas(outer, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(outer, orient="vertical", command=self.canvas.yview)
+        self.grid_frame = ttk.Frame(self.canvas)
+        self.grid_frame.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas_window = self.canvas.create_window((0, 0), window=self.grid_frame, anchor="nw")
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self.canvas_window, width=e.width))
+        self.canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        edit = ttk.LabelFrame(self.root, text="编辑所选海报文案", padding=8)
+        edit.pack(fill="x", padx=10, pady=(0, 8))
+        self.copy_var = tk.StringVar()
+        ttk.Entry(edit, textvariable=self.copy_var).pack(side="left", fill="x", expand=True, padx=(0, 8))
+        ttk.Button(edit, text="应用并更新全部预览", command=self._apply_edit).pack(side="right")
+
+        bottom = ttk.Frame(self.root, padding=10)
         bottom.pack(fill="x")
-        ttk.Button(bottom, text="自定义文案", command=self._add_custom).pack(side="left")
-        ttk.Button(bottom, text="导出排版配置 JSON", command=self._export).pack(side="right")
+        ttk.Button(bottom, text="重新读取候选文件", command=self._reload).pack(side="left")
+        ttk.Button(bottom, text="添加自定义文案并预览", command=self._add_custom).pack(side="left", padx=8)
+        ttk.Button(bottom, text="确认所选海报并导出排版配置", command=self._export).pack(side="right")
+        self.status = ttk.Label(bottom, text="")
+        self.status.pack(side="right", padx=12)
 
-    def _show_background(self):
-        path = self.data.get("background")
-        if not path or not Path(path).is_file():
-            self.analysis.insert("end", "背景图片路径无效；请检查候选 JSON 的 background 字段。\n")
+    def _render_one(self, index, item):
+        if not self.font:
+            raise ValueError("未找到中文字体，请先点击“选择中文字体”")
+        config = {
+            "background": self.data["background"],
+            "canvas": {"width": 1920, "height": 1080},
+            "text_layers": [candidate_layout(self.data, item, index, self.font)]
+        }
+        output = Path(self.preview_dir.name) / f"preview-{index}.png"
+        render(config, output, (960, 540))
+        return output
+
+    def _render_all(self):
+        for child in self.grid_frame.winfo_children():
+            child.destroy()
+        self.photos = []
+        self.preview_paths = {}
+        if not self.data.get("background") or not Path(self.data["background"]).is_file():
+            self.status.configure(text="背景图片路径无效，请检查 background 字段")
             return
-        try:
-            with Image.open(path) as im:
-                image = im.convert("RGB")
-            image.thumbnail((650, 410), Image.Resampling.LANCZOS)
-            self.photo = ImageTk.PhotoImage(image)
-            self.preview.configure(image=self.photo, text="")
-        except Exception as exc:
-            self.analysis.insert("end", f"背景预览失败：{exc}\n")
-        summary = self.data.get("image_analysis", {})
-        self.analysis.insert("end", "图片理解摘要\n")
-        for key in ("scene", "mood", "composition", "text_safe_area"):
-            if summary.get(key):
-                self.analysis.insert("end", f"{key}: {summary[key]}\n")
-
-    def _fill_list(self):
-        self.listbox.delete(0, "end")
-        selected = set(self.data.get("selected_ids", []))
+        if not self.font:
+            self.status.configure(text="请先选择可显示中文的字体文件")
+            return
         for index, item in enumerate(self.items):
-            marker = "★ 推荐" if item.get("recommended") else "候选"
-            self.listbox.insert("end", f"{marker}｜{item['direction']}｜{item['text']}")
-            if item["id"] in selected:
-                self.listbox.selection_set(index)
-        if self.items and not self.listbox.curselection():
-            self.listbox.selection_set(0)
-        self._show_detail()
+            try:
+                path = self._render_one(index, item)
+                self.preview_paths[item["id"]] = path
+                with Image.open(path) as source:
+                    thumb = source.convert("RGB")
+                    thumb.thumbnail((520, 292), Image.Resampling.LANCZOS)
+                photo = ImageTk.PhotoImage(thumb)
+                self.photos.append(photo)
+                card = ttk.LabelFrame(self.grid_frame, text=f"{'★ 推荐｜' if item.get('recommended') else ''}{item['direction']}", padding=8)
+                row, col = divmod(index, 2)
+                card.grid(row=row, column=col, sticky="nsew", padx=8, pady=8)
+                radio = ttk.Radiobutton(card, text="选择这张完整海报", variable=self.selected_id,
+                                        value=str(item["id"]), command=self._selection_changed)
+                radio.pack(anchor="w")
+                image_label = ttk.Label(card, image=photo, cursor="hand2")
+                image_label.pack(fill="both", expand=True, pady=5)
+                image_label.bind("<Button-1>", lambda _e, value=item["id"]: self._select(value))
+                ttk.Label(card, text=item["text"], wraplength=500).pack(anchor="w")
+                ttk.Label(card, text=f"设计说明：{item.get('reason', '—')}", wraplength=500).pack(anchor="w", pady=(3, 0))
+                ttk.Label(card, text=f"对应行为：{item.get('behavior', '—')}", wraplength=500).pack(anchor="w")
+                card.bind("<Button-1>", lambda _e, value=item["id"]: self._select(value))
+            except Exception as exc:
+                self.status.configure(text=f"预览失败（{item['id']}）：{exc}")
+        self._selection_changed()
 
-    def _selected_indices(self):
-        return list(self.listbox.curselection())
+    def _select(self, item_id):
+        self.selected_id.set(str(item_id))
+        self._selection_changed()
 
-    def _show_detail(self, event=None):
-        indices = self._selected_indices()
-        if not indices:
-            self.text_var.set("")
-            self.detail.delete("1.0", "end")
-            return
-        item = self.items[indices[0]]
-        self.text_var.set(item["text"])
-        self.detail.delete("1.0", "end")
-        self.detail.insert("end", f"方向：{item['direction']}\n")
-        self.detail.insert("end", f"推荐理由：{item.get('reason', '未提供')}\n")
-        self.detail.insert("end", f"对应行为：{item.get('behavior', '未提供')}\n")
-        self.detail.insert("end", f"候选数量：{len(indices)} 条已选\n")
+    def _selection_changed(self):
+        item = next((x for x in self.items if str(x["id"]) == self.selected_id.get()), None)
+        self.copy_var.set(item["text"] if item else "")
+        self.status.configure(text=f"已选择：{item['direction']}" if item else "请选择海报")
+
+    def _choose_font(self):
+        path = filedialog.askopenfilename(
+            title="选择支持中文的字体文件",
+            filetypes=[("字体文件", "*.ttf *.ttc *.otf"), ("所有文件", "*.*")]
+        )
+        if path:
+            self.font = path
+            self.font_label.configure(text=f"预览字体：{self.font}")
+            self._render_all()
 
     def _apply_edit(self):
-        indices = self._selected_indices()
-        if len(indices) != 1:
-            messagebox.showinfo("提示", "请只选中一条候选后编辑")
+        item = next((x for x in self.items if str(x["id"]) == self.selected_id.get()), None)
+        value = self.copy_var.get().strip()
+        if not item or not value:
+            messagebox.showwarning("文案无效", "请选择海报并输入非空文案")
             return
-        text = self.text_var.get().strip()
-        if not text:
-            messagebox.showwarning("文案为空", "文案不能为空")
-            return
-        self.items[indices[0]]["text"] = text
-        self._fill_list()
-        self.listbox.selection_clear(0, "end")
-        self.listbox.selection_set(indices[0])
-        self._show_detail()
+        item["text"] = value
+        self._render_all()
 
     def _add_custom(self):
         from tkinter.simpledialog import askstring
         value = askstring("自定义文案", "请输入要加入的宣传文案：", parent=self.root)
         if not value or not value.strip():
             return
+        item_id = f"custom-{len(self.items) + 1}"
         self.items.append({
-            "id": f"custom-{len(self.items)+1}",
-            "direction": "用户自定义",
-            "text": value.strip(),
-            "reason": "由用户直接提供。",
-            "behavior": "请在确认前检查与当前安全主题是否一致。",
-            "recommended": False
+            "id": item_id, "direction": "用户自定义",
+            "text": value.strip(), "reason": "由用户直接提供。",
+            "behavior": "确认前检查与当前安全主题一致。"
         })
-        self._fill_list()
-        self.listbox.selection_clear(0, "end")
-        self.listbox.selection_set(len(self.items)-1)
-        self._show_detail()
+        self.selected_id.set(item_id)
+        self._render_all()
 
     def _reload(self):
-        path = filedialog.askopenfilename(
-            title="选择候选 JSON",
-            filetypes=[("JSON 文件", "*.json")]
-        )
+        path = filedialog.askopenfilename(title="选择候选 JSON", filetypes=[("JSON 文件", "*.json")])
         if not path:
             return
         try:
             self.data = load_candidates(path)
+            self.candidate_path = Path(path).resolve()
             self.items = self.data["candidates"]
-            self._show_background()
-            self._fill_list()
+            self.selected_id.set(str(self.items[0]["id"]))
+            self.font = self.data.get("font") or self.font or find_default_font()
+            self.font_label.configure(text=f"预览字体：{self.font or '未设置'}")
+            self._render_all()
         except Exception as exc:
             messagebox.showerror("读取失败", str(exc))
 
     def _export(self):
-        indices = self._selected_indices()
-        if not indices:
-            messagebox.showwarning("未选择", "请至少选择一条文案")
-            return
-        if len(indices) > 3:
-            messagebox.showwarning("选择过多", "一次最多选择 3 条文案")
+        selected_id = self.selected_id.get()
+        if not selected_id:
+            messagebox.showwarning("未选择", "请先选择一张完整海报")
             return
         path = filedialog.asksaveasfilename(
-            title="保存排版配置",
+            title="保存所选海报排版配置",
             defaultextension=".json",
             filetypes=[("JSON 配置", "*.json")],
-            initialfile="layout_from_copy.json"
+            initialfile="selected_poster_layout.json"
         )
         if not path:
             return
         try:
-            ids = [self.items[i]["id"] for i in indices]
-            config = build_layout_config(self.data, ids)
+            config = build_layout_config(self.data, selected_id, self.font)
             Path(path).write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
-            messagebox.showinfo("导出完成", "已生成排版配置。请在主编辑器中打开该 JSON，选择字体并调整版式。")
+            messagebox.showinfo("导出完成", "已导出所选完整海报的排版配置。可在主编辑器中微调并导出高清 PNG。")
         except Exception as exc:
             messagebox.showerror("导出失败", str(exc))
 
+    def _close(self):
+        self.preview_dir.cleanup()
+        self.root.destroy()
+
 
 def main():
-    parser = argparse.ArgumentParser(description="Select AI-authored copy candidates for a wallpaper.")
-    parser.add_argument("--candidates", required=True, help="Path to UTF-8 candidate JSON")
+    parser = argparse.ArgumentParser(description="Preview and select complete wallpaper poster designs.")
+    parser.add_argument("--candidates", required=True, help="Path to UTF-8 poster candidate JSON")
     args = parser.parse_args()
     root = tk.Tk()
-    CopySelector(root, args.candidates)
+    PosterSelector(root, args.candidates)
     root.mainloop()
 
 

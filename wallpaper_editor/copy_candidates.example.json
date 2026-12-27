@@ -14,7 +14,18 @@
       "text": "人离屏锁，安全不打烊。",
       "reason": "短句适合夜景留白，读起来直接。",
       "behavior": "离开工位时锁定电脑屏幕。",
-      "recommended": true
+      "recommended": true,
+      "layout": {
+        "x": 0.07,
+        "y": 0.12,
+        "max_width_ratio": 0.48,
+        "font_size": 76,
+        "align": "left",
+        "fill": "#FFFFFF",
+        "stroke_fill": "#17212B",
+        "stroke_width": 1,
+        "line_spacing": 1.16
+      }
     },
     {
       "id": "c2",
@@ -22,7 +33,18 @@
       "text": "枫桥夜泊守平安，离席锁屏记心间。",
       "reason": "借用枫桥夜景意象，同时落到离席锁屏动作。",
       "behavior": "暂时离开座位前锁屏。",
-      "recommended": false
+      "recommended": false,
+      "layout": {
+        "x": 0.08,
+        "y": 0.68,
+        "max_width_ratio": 0.58,
+        "font_size": 64,
+        "align": "left",
+        "fill": "#FFFFFF",
+        "stroke_fill": "#17212B",
+        "stroke_width": 1,
+        "line_spacing": 1.16
+      }
     },
     {
       "id": "c3",
@@ -30,7 +52,18 @@
       "text": "暂离一步，锁屏一步。",
       "reason": "字数短，适合远距离快速阅读。",
       "behavior": "每次暂离工位都锁屏。",
-      "recommended": false
+      "recommended": false,
+      "layout": {
+        "x": 0.52,
+        "y": 0.16,
+        "max_width_ratio": 0.4,
+        "font_size": 72,
+        "align": "left",
+        "fill": "#FFFFFF",
+        "stroke_fill": "#17212B",
+        "stroke_width": 1,
+        "line_spacing": 1.16
+      }
     },
     {
       "id": "c4",
@@ -38,7 +71,18 @@
       "text": "起身去忙之前，别忘了先锁屏。",
       "reason": "贴近办公室日常说话方式，不带训斥语气。",
       "behavior": "离开座位前先锁屏。",
-      "recommended": false
+      "recommended": false,
+      "layout": {
+        "x": 0.08,
+        "y": 0.42,
+        "max_width_ratio": 0.52,
+        "font_size": 62,
+        "align": "left",
+        "fill": "#FFFFFF",
+        "stroke_fill": "#17212B",
+        "stroke_width": 1,
+        "line_spacing": 1.16
+      }
     },
     {
       "id": "c5",
@@ -46,7 +90,18 @@
       "text": "人走屏锁，资料不露。",
       "reason": "节奏紧凑，同时提醒屏幕信息保护。",
       "behavior": "离开工位锁屏，避免屏幕内容被旁人看到。",
-      "recommended": false
+      "recommended": false,
+      "layout": {
+        "x": 0.5,
+        "y": 0.72,
+        "max_width_ratio": 0.42,
+        "font_size": 70,
+        "align": "center",
+        "fill": "#FFFFFF",
+        "stroke_fill": "#17212B",
+        "stroke_width": 1,
+        "line_spacing": 1.16
+      }
     },
     {
       "id": "c6",
@@ -54,8 +109,19 @@
       "text": "守好眼前一方屏，护好工作每份信。",
       "reason": "适合较安静、留白充足的画面，偏品牌传播语气。",
       "behavior": "离开时锁屏，保护工作信息。",
-      "recommended": false
+      "recommended": false,
+      "layout": {
+        "x": 0.56,
+        "y": 0.42,
+        "max_width_ratio": 0.36,
+        "font_size": 58,
+        "align": "left",
+        "fill": "#FFFFFF",
+        "stroke_fill": "#17212B",
+        "stroke_width": 1,
+        "line_spacing": 1.16
+      }
     }
   ],
-  "selected_ids": []
+  "font": ""
 }
