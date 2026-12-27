@@ -1,0 +1,36 @@
+{
+  "background": "assets/background.jpg",
+  "canvas": {
+    "width": 1920,
+    "height": 1080
+  },
+  "export_sizes": [
+    {
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "width": 3840,
+      "height": 2160
+    }
+  ],
+  "text_layers": [
+    {
+      "text": "枫桥夜泊守平安，人走锁屏防隐患。",
+      "font": "C:/Windows/Fonts/msyh.ttc",
+      "font_size": 64,
+      "fill": "#FFFFFF",
+      "x": 0.06,
+      "y": 0.12,
+      "max_width_ratio": 0.52,
+      "align": "left",
+      "line_spacing": 1.2,
+      "stroke_width": 1,
+      "stroke_fill": "#263238"
+    }
+  ]
+}
