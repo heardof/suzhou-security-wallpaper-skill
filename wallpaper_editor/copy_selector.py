@@ -94,14 +94,18 @@ def candidate_layout(data, item, index, font):
     if desktop_wallpaper:
         # Keep the slogan group at one side; right-side placement is selected
         # when the background has more negative space on that side.
-        requested_side = layout.pop("text_side", item.get("text_side", data.get("text_side")))
+        layout_side = layout.pop("text_side", None)
+        item_side = item.get("text_side")
+        data_side = data.get("text_side")
+        requested_side = layout_side or item_side or data_side
         existing_x = layout.get("x")
+        explicit_side = any(side is not None for side in (layout_side, item_side, data_side))
         if requested_side is None:
             requested_side = "right" if existing_x is not None and float(existing_x) > 0.65 else "left"
         if requested_side not in ("left", "right"):
             raise ValueError("desktop wallpaper text_side must be left or right")
         side_x = 0.66 if requested_side == "right" else 0.06
-        if existing_x is None or 0.35 <= float(existing_x) <= 0.65 or "text_side" in item:
+        if existing_x is None or 0.35 <= float(existing_x) <= 0.65 or explicit_side:
             layout["x"] = side_x
         layout["align"] = "left"
         layout.setdefault("y", 0.08)
