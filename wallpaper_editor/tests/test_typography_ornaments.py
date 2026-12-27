@@ -27,7 +27,7 @@ class TypographyOrnamentTests(unittest.TestCase):
             for role, name in catalog.items():
                 path = _font_for_layer(root, {"font_catalog": catalog},
                                        {"typography_role": role}, 0)
-                self.assertEqual(path, root / name)
+                self.assertEqual(path.resolve(), (root / name).resolve())
 
     def test_explicit_layer_font_overrides_role_catalog(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -36,7 +36,7 @@ class TypographyOrnamentTests(unittest.TestCase):
             path = _font_for_layer(root,
                                    {"font_catalog": {"title": "catalog.ttf"}},
                                    {"typography_role": "title", "font": "custom.ttf"}, 0)
-            self.assertEqual(path, root / "custom.ttf")
+            self.assertEqual(path.resolve(), (root / "custom.ttf").resolve())
 
     def test_unknown_role_fails_clearly(self):
         with self.assertRaisesRegex(ValueError, "unknown typography_role"):
