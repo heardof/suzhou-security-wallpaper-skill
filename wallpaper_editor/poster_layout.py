@@ -5,6 +5,9 @@ Coordinates are normalized to the canvas. This module is intentionally local-onl
 from __future__ import annotations
 
 LAYOUT_PRESETS = {
+    "desktop_wallpaper": {"title": {"x": .06, "y": .06, "max_width_ratio": .30, "align": "left"},
+                        "body": {"x": .06, "y": .115, "max_width_ratio": .26, "align": "left"},
+                        "frame": "none"},
     "garden": {"title": {"x": .08, "y": .10, "max_width_ratio": .42, "align": "left"},
                "body": {"x": .08, "y": .62, "max_width_ratio": .48, "align": "left"},
                "frame": "garden_plaque"},
@@ -21,6 +24,29 @@ LAYOUT_PRESETS = {
                          "body": {"x": .08, "y": .68, "max_width_ratio": .44, "align": "left"},
                          "frame": "oriental_plaque"},
 }
+
+DESKTOP_WALLPAPER_FONT_SIZES = {
+    "title": 32,
+    "subtitle": 20,
+    "body": 18,
+    "signature": 14,
+}
+
+
+def default_font_size(display_mode, typography_role, canvas_height=1080):
+    """Return desktop-wallpaper default size, or None for legacy display modes.
+
+    Sizes are defined for a 1920x1080 design canvas and scale with canvas height.
+    Explicit per-layer font_size values are resolved by the renderer and take precedence.
+    """
+    if display_mode != "desktop_wallpaper":
+        return None
+    height = int(canvas_height)
+    if height <= 0:
+        raise ValueError("Canvas height must be positive")
+    role = typography_role if typography_role in DESKTOP_WALLPAPER_FONT_SIZES else "body"
+    return max(1, round(DESKTOP_WALLPAPER_FONT_SIZES[role] * height / 1080))
+
 
 COMPONENT_KINDS = ("plaque", "info_card", "divider", "corner_flower")
 
