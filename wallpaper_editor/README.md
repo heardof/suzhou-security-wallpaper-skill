@@ -104,3 +104,26 @@ python series_memory.py record --history series_history.json --record completed_
 样式：`garden_plaque`（园林题签）、`oriental_plaque`（东方牌匾）、`rice_paper`（宣纸面板）、`glass`（磨砂玻璃）、`tech`（科技角线）、`cinematic`（电影标题框）、`double_line`（双线框）、`none`（无框）。未提供 frame 时，完整海报选择器按候选 `art_style` 设置缺省框；显式配置优先。预览与最终导出使用相同 Pillow renderer。
 
 详见 [V3.7.0 设计规范](../docs/V3.7.0-PILLOW-TYPOGRAPHY-FRAME-SYSTEM.md)。
+
+
+## 专业字体系统与传统纹样（V3.8.0）
+
+选择器支持四种独立文字角色：`title`、`subtitle`、`body`、`signature`。在候选 JSON 顶层配置 `font_catalog`，路径相对于候选文件：
+
+```json
+{
+  "font": "fonts/NotoSansCJK-Regular.otf",
+  "font_catalog": {
+    "title": "fonts/NotoSerifCJK-Bold.otf",
+    "subtitle": "fonts/NotoSerifCJK-Regular.otf",
+    "body": "fonts/NotoSansCJK-Regular.otf",
+    "signature": "fonts/NotoSerifCJK-Regular.otf"
+  }
+}
+```
+
+每条候选可以使用 `text_layers` 数组分别设置标题、副标题、正文和落款；每层通过 `typography_role` 选择字体角色，也可以用该层 `font` 指定专用字体。显式层字体优先于角色字体，角色字体优先于全局回退字体。缺少某个角色字体时会回退到用户选择的字体。字体文件由使用者按授权自行提供，仓库不打包未经许可的商业字体。
+
+`frame.ornament` 可选 `cloud_corners`、`key_fret`、`lotus_corners`、`seal_mark` 或 `none`。纹样为 Pillow 本地绘制；`seal_mark` 仅是抽象装饰，禁止冒充真实公章或官方认证标志。
+
+单层旧版候选继续兼容。多层示例和完整规则见 [V3.8.0 字体与纹样规范](../docs/V3.8.0-PRO-FONTS-AND-ORNAMENT-LIBRARY.md)。

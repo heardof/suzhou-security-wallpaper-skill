@@ -10,6 +10,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 
+FONT_ROLES = ("title", "subtitle", "body", "signature")
+ORNAMENT_STYLES = ("none", "cloud_corners", "key_fret", "lotus_corners", "seal_mark")
+
+
 FRAME_PRESETS = {
     "none": {"panel": None, "border": None},
     "garden_plaque": {"panel": "#17251FCC", "border": "#D8C18A"},
@@ -125,6 +129,73 @@ def _draw_frame(draw, bbox, frame, scale):
         draw.line((box[2], box[3]-cap, box[2], box[3]), fill=border, width=width)
 
 
+def _draw_ornament(draw, bbox, ornament, color, scale):
+    """Draw small deterministic cultural motifs around a text frame."""
+    if not ornament or ornament == "none":
+        return
+    if isinstance(ornament, dict):
+        style = ornament.get("style", "none")
+        color = _hex_color(ornament.get("color", color))
+    else:
+        style = ornament
+    if style not in ORNAMENT_STYLES:
+        raise ValueError("Unknown ornament style: " + str(style))
+    if style == "none":
+        return
+    x0, y0, x1, y1 = bbox
+    unit = max(2, round(8 * scale))
+    line = max(1, round(1.5 * scale))
+    if style == "cloud_corners":
+        # Three rounded cloud lobes. Ellipse bounds are normalized for all corners.
+        for x, y, sx, sy in ((x0,y0,1,1),(x1,y0,-1,1),(x0,y1,1,-1),(x1,y1,-1,-1)):
+            centers = ((x + sx*unit, y + sy*unit),
+                       (x + sx*unit*2, y + sy*round(unit*0.55)),
+                       (x + sx*unit*3, y + sy*unit))
+            radius = max(2, round(unit*0.65))
+            for cx, cy in centers:
+                draw.ellipse((cx-radius, cy-radius, cx+radius, cy+radius),
+                             outline=color, width=line)
+            draw.line((centers[0][0], centers[0][1], centers[1][0], centers[1][1]),
+                      fill=color, width=line)
+            draw.line((centers[1][0], centers[1][1], centers[2][0], centers[2][1]),
+                      fill=color, width=line)
+    elif style == "key_fret":
+        length = unit * 3
+        for x, y, sx, sy in ((x0,y0,1,1),(x1,y0,-1,1),(x0,y1,1,-1),(x1,y1,-1,-1)):
+            draw.line((x, y, x+sx*length, y), fill=color, width=line)
+            draw.line((x, y, x, y+sy*length), fill=color, width=line)
+            draw.line((x+sx*unit, y+sy*unit, x+sx*length, y+sy*unit), fill=color, width=line)
+            draw.line((x+sx*unit, y+sy*unit, x+sx*unit, y+sy*length), fill=color, width=line)
+    elif style == "lotus_corners":
+        radius = max(3, round(5 * scale))
+        for x, y in ((x0,y0),(x1,y0),(x0,y1),(x1,y1)):
+            for offset in (-radius, 0, radius):
+                draw.ellipse((x+offset-radius, y-radius, x+offset+radius, y+radius),
+                             outline=color, width=line)
+    elif style == "seal_mark":
+        side = max(14, round(24 * scale))
+        x, y = x1-side, y1-side
+        draw.rectangle((x, y, x+side, y+side), outline=color, width=line)
+        draw.line((x+side//3, y, x+side//3, y+side), fill=color, width=line)
+        draw.line((x, y+side//2, x+side, y+side//2), fill=color, width=line)
+
+
+def _font_for_layer(base, config, layer, index):
+    role = layer.get("typography_role", "body")
+    if role not in FONT_ROLES:
+        raise ValueError(f"Text layer {index + 1}: unknown typography_role {role!r}")
+    explicit = layer.get("font")
+    catalog = config.get("font_catalog", {})
+    catalog_path = catalog.get(role) if isinstance(catalog, dict) else None
+    value = explicit or catalog_path or config.get("font", "")
+    if not value:
+        raise FileNotFoundError(f"Text layer {index + 1}: no font configured for role {role!r}")
+    path = _resolve(base, value)
+    if not path.is_file():
+        raise FileNotFoundError(f"Text layer {index + 1}: font not found for role {role!r}: {path}")
+    return path
+
+
 def render(config, output_path, size=None):
     base = Path(config.get("_base_dir", "."))
     bg_path = _resolve(base, config["background"])
@@ -142,10 +213,7 @@ def render(config, output_path, size=None):
         text = layer.get("text", "")
         if not isinstance(text, str) or not text.strip():
             raise ValueError(f"Text layer {index + 1}: text is empty")
-        font_value = layer.get("font", "")
-        font_path = _resolve(base, font_value) if font_value else None
-        if not font_path or not font_path.is_file():
-            raise FileNotFoundError(f"Text layer {index + 1}: font not found: {font_value}")
+        font_path = _font_for_layer(base, config, layer, index)
         base_width = canvas.get("width", width)
         scale = width / base_width
         font_size = max(1, round(int(layer.get("font_size", 48)) * scale))
@@ -174,6 +242,10 @@ def render(config, output_path, size=None):
                     raise ValueError(f"Text frame {index + 1} exceeds canvas bounds; adjust x/y or frame padding")
         # Frame is rendered first on the same overlay, so text remains crisp above it.
         _draw_frame(draw, bbox, frame, scale)
+        if frame and isinstance(frame, dict):
+            ornament = frame.get("ornament", "none")
+            ornament_color = frame.get("ornament_color", frame.get("outline", "#D8C18A"))
+            _draw_ornament(draw, bbox, ornament, ornament_color, scale)
         fill = _hex_color(layer.get("fill", "#FFFFFF"))
         stroke = _hex_color(layer.get("stroke_fill", "#000000"))
         draw.multiline_text((x, y), wrapped, font=font, fill=fill, spacing=spacing,

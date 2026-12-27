@@ -55,6 +55,17 @@ def load_candidates(path):
         font_path = Path(font_value)
         if not font_path.is_absolute():
             data["font"] = str((source.parent / font_path).resolve())
+    # Role-specific fonts are optional; missing roles fall back to the selected UI font.
+    catalog = data.get("font_catalog", {})
+    if not isinstance(catalog, dict):
+        raise ValueError("font_catalog must be an object mapping title/subtitle/body/signature to font paths")
+    for role, value in list(catalog.items()):
+        if role not in ("title", "subtitle", "body", "signature"):
+            raise ValueError(f"未知字体角色：{role}")
+        font_path = Path(value)
+        if not font_path.is_absolute():
+            catalog[role] = str((source.parent / font_path).resolve())
+    data["font_catalog"] = catalog
     data["_source_dir"] = str(source.parent)
     return data
 
@@ -91,7 +102,11 @@ def candidate_layout(data, item, index, font):
     fallback = fallbacks[index % len(fallbacks)]
     for key, value in fallback.items():
         layout.setdefault(key, value)
-    layout.setdefault("font_size", 68 if len(item["text"]) <= 14 else 56)
+    role = layout.get("typography_role", "body")
+    if role not in ("title", "subtitle", "body", "signature"):
+        raise ValueError(f"候选 {item['id']} 的 typography_role 无效：{role}")
+    role_sizes = {"title": 76, "subtitle": 46, "body": 54, "signature": 30}
+    layout.setdefault("font_size", role_sizes[role] if role != "body" else (68 if len(item["text"]) <= 14 else 56))
     layout.setdefault("fill", "#FFFFFF")
     layout.setdefault("stroke_fill", "#17212B")
     layout.setdefault("stroke_width", 1)
@@ -111,9 +126,46 @@ def candidate_layout(data, item, index, font):
     else:
         frame_style = "garden_plaque"
     layout.setdefault("frame", {"style": frame_style, "padding_x": 28, "padding_y": 20, "width": 2})
+    if isinstance(layout["frame"], dict):
+        ornaments = {"garden_plaque": "key_fret", "oriental_plaque": "cloud_corners",
+                     "rice_paper": "lotus_corners", "glass": "none", "tech": "none",
+                     "cinematic": "none", "double_line": "key_fret"}
+        layout["frame"].setdefault("ornament", ornaments.get(frame_style, "none"))
     layout["text"] = item["text"]
-    layout["font"] = font
+    # Candidate-specific font wins, then role catalog, then the user-selected fallback.
+    role_font = data.get("font_catalog", {}).get(role)
+    layout.setdefault("font", role_font or font)
+    layout.setdefault("typography_role", role)
     return layout
+
+
+def candidate_layers(data, item, index, fallback_font):
+    """Build one or more independently styled text layers for a poster."""
+    source_layers = item.get("text_layers")
+    is_legacy_single = source_layers is None
+    if is_legacy_single:
+        legacy_layout = dict(item.get("layout", {}))
+        legacy_layout.setdefault("typography_role", "title")
+        source_layers = [legacy_layout | {"text": item["text"]}]
+    if not isinstance(source_layers, list) or not source_layers:
+        raise ValueError(f"候选 {item['id']} 的 text_layers 必须是非空数组")
+    result = []
+    for layer_index, source in enumerate(source_layers):
+        if not isinstance(source, dict) or not str(source.get("text", "")).strip():
+            raise ValueError(f"候选 {item['id']} 的第 {layer_index + 1} 个文字层缺少 text")
+        layer_item = dict(item)
+        layer_item["text"] = source["text"]
+        layer_item["layout"] = dict(source)
+        if not is_legacy_single:
+            layer_item["layout"].setdefault("typography_role", "body")
+        # A single-layer legacy candidate keeps its old layout fallback index.
+        layout = candidate_layout(data, layer_item, index + layer_index, fallback_font)
+        # Multi-level posters normally frame the title only; other layers stay clean
+        # unless the art director explicitly assigns a frame to them.
+        if not is_legacy_single and layout.get("typography_role") != "title" and "frame" not in source:
+            layout.pop("frame", None)
+        result.append(layout)
+    return result
 
 
 def build_layout_config(data, selected_id, font=None):
@@ -136,9 +188,10 @@ def build_layout_config(data, selected_id, font=None):
             {"width": 3840, "height": 2160}
         ],
         "theme": data.get("theme", ""),
+        "font_catalog": data.get("font_catalog", {}),
         "selected_poster_id": selected_id,
         "selected_copy_ids": [selected_id],
-        "text_layers": [candidate_layout(data, selected[0], selected_index, font)]
+        "text_layers": candidate_layers(data, selected[0], selected_index, font)
     }
 
 
@@ -203,7 +256,8 @@ class PosterSelector:
         config = {
             "background": item.get("background") or self.data.get("background"),
             "canvas": {"width": 1920, "height": 1080},
-            "text_layers": [candidate_layout(self.data, item, index, self.font)]
+            "font_catalog": self.data.get("font_catalog", {}),
+            "text_layers": candidate_layers(self.data, item, index, self.font)
         }
         output = Path(self.preview_dir.name) / f"preview-{index}.png"
         render(config, output, (960, 540))
