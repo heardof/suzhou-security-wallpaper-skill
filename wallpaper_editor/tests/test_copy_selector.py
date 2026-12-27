@@ -28,6 +28,34 @@ class CopySelectorTests(unittest.TestCase):
             data = load_candidates(source)
             self.assertEqual(data["background"], str((root / "bg.png").resolve()))
 
+    def test_candidate_background_overrides_global_background(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "global.png").write_bytes(b"placeholder")
+            (root / "art.png").write_bytes(b"placeholder")
+            source = root / "candidates.json"
+            source.write_text(
+                '{"background":"global.png","candidates":['
+                '{"id":"a","direction":"concept art","text":"锁屏","background":"art.png"},'
+                '{"id":"b","direction":"minimal","text":"锁屏"}]}',
+                encoding="utf-8"
+            )
+            data = load_candidates(source)
+            self.assertEqual(data["candidates"][0]["background"], str((root / "art.png").resolve()))
+            self.assertEqual(data["candidates"][1]["background"], str((root / "global.png").resolve()))
+            config = build_layout_config(data, "a", "font.ttf")
+            self.assertEqual(config["background"], str((root / "art.png").resolve()))
+
+    def test_load_requires_background_for_each_candidate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "candidates.json"
+            source.write_text(
+                '{"candidates":[{"id":"a","direction":"test","text":"锁屏"}]}',
+                encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "没有指定 background"):
+                load_candidates(source)
+
     def test_build_layout_requires_exactly_one_poster(self):
         data = self.sample()
         with self.assertRaises(ValueError):
