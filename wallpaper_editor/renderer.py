@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-from poster_layout import draw_components
+from poster_layout import draw_components, default_font_size
 
 
 FONT_ROLES = ("title", "subtitle", "body", "signature")
@@ -218,7 +218,17 @@ def render(config, output_path, size=None):
         font_path = _font_for_layer(base, config, layer, index)
         base_width = canvas.get("width", width)
         scale = width / base_width
-        font_size = max(1, round(int(layer.get("font_size", 48)) * scale))
+        role = layer.get("typography_role", "body")
+        fallback_font_size = default_font_size(
+            config.get("display_mode"), role, canvas.get("height", 1080)
+        )
+        if "font_size" in layer:
+            design_font_size = int(layer["font_size"])
+        elif fallback_font_size is not None:
+            design_font_size = fallback_font_size
+        else:
+            design_font_size = 48
+        font_size = max(1, round(design_font_size * scale))
         font = ImageFont.truetype(str(font_path), font_size)
         x_ratio, y_ratio = float(layer.get("x", 0.05)), float(layer.get("y", 0.1))
         if not (0 <= x_ratio <= 1 and 0 <= y_ratio <= 1):
