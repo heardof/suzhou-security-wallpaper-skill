@@ -55,6 +55,17 @@ def load_candidates(path):
         font_path = Path(font_value)
         if not font_path.is_absolute():
             data["font"] = str((source.parent / font_path).resolve())
+    # Role-specific fonts are optional; missing roles fall back to the selected UI font.
+    catalog = data.get("font_catalog", {})
+    if not isinstance(catalog, dict):
+        raise ValueError("font_catalog must be an object mapping title/subtitle/body/signature to font paths")
+    for role, value in list(catalog.items()):
+        if role not in ("title", "subtitle", "body", "signature"):
+            raise ValueError(f"未知字体角色：{role}")
+        font_path = Path(value)
+        if not font_path.is_absolute():
+            catalog[role] = str((source.parent / font_path).resolve())
+    data["font_catalog"] = catalog
     data["_source_dir"] = str(source.parent)
     return data
 
@@ -112,7 +123,13 @@ def candidate_layout(data, item, index, font):
         frame_style = "garden_plaque"
     layout.setdefault("frame", {"style": frame_style, "padding_x": 28, "padding_y": 20, "width": 2})
     layout["text"] = item["text"]
-    layout["font"] = font
+    role = layout.get("typography_role", "body")
+    if role not in ("title", "subtitle", "body", "signature"):
+        raise ValueError(f"候选 {item['id']} 的 typography_role 无效：{role}")
+    # Candidate-specific font wins, then role catalog, then the user-selected fallback.
+    role_font = data.get("font_catalog", {}).get(role)
+    layout.setdefault("font", role_font or font)
+    layout.setdefault("typography_role", role)
     return layout
 
 
@@ -136,6 +153,7 @@ def build_layout_config(data, selected_id, font=None):
             {"width": 3840, "height": 2160}
         ],
         "theme": data.get("theme", ""),
+        "font_catalog": data.get("font_catalog", {}),
         "selected_poster_id": selected_id,
         "selected_copy_ids": [selected_id],
         "text_layers": [candidate_layout(data, selected[0], selected_index, font)]
