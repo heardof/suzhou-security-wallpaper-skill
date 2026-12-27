@@ -270,10 +270,15 @@ class PosterSelector:
         if not value or not value.strip():
             return
         item_id = f"custom-{len(self.items) + 1}"
+        current = next((x for x in self.items if str(x["id"]) == self.selected_id.get()), {})
         self.items.append({
             "id": item_id, "direction": "用户自定义",
             "text": value.strip(), "reason": "由用户直接提供。",
-            "behavior": "确认前检查与当前安全主题一致。"
+            "behavior": "确认前检查与当前安全主题一致。",
+            "background": current.get("background") or self.data.get("background", ""),
+            "art_style": current.get("art_style", "沿用当前背景"),
+            "season": current.get("season", "沿用当前背景"),
+            "visual_concept": "沿用当前所选背景，仅调整文案。"
         })
         self.selected_id.set(item_id)
         self._render_all()
