@@ -1,4 +1,4 @@
-# 苏州企业信息安全宣传壁纸 Skill V3.0.6
+# 苏州企业信息安全宣传壁纸 Skill V3.0.7
 
 ## 内容
 - `SKILL.md`：完整 Skill 定义，可用于支持 Agent Skill 的环境。
@@ -11,9 +11,9 @@
 - 排版专家分别审查构图网格、字体系统、色彩对比、视觉动线、信息层级和屏幕输出适配；需要方案选择时提供至少 3 种实质不同的版式方向。
 - 企业知识库优先、来源分级、禁止虚构企业制度和安全事件。
 - 苏州季节与地标策划、无文字背景生成、确定性中文排版。
-- **背景与文字彻底分离**：背景可入库复用；文字、字体、字号、颜色、位置和尺寸修改只调用本地程序，不再调用 AI 生图。
+- 背景资产与文字采用分层制作，但用户选择阶段展示的是**已将准确文案排入背景的完整海报**；纯背景不会作为唯一预览交给用户。
 - 本地 GUI：背景选择、文字层编辑、字体选择、实时预览、JSON 配置保存、PNG 导出。
-- 图片文案候选：Skill 模型分析背景并生成 5–8 条候选；本地选择器展示候选、理由与背景，支持编辑、选择和导出排版配置。
+- 完整海报候选：Skill 模型分析背景并生成 5–8 套文案与版式；本地选择器逐条合成完整海报缩略图，用户直接选择成品，支持编辑、刷新预览和导出排版配置。
 - 命令行渲染器：支持单尺寸/多尺寸导出和边界校验。
 - 默认面向 Windows 登录锁屏与 AD/GPO 统一分发；实际部署仍需目标设备验证。
 
@@ -39,11 +39,12 @@ python -m unittest discover -s tests -v
 
 详见 [wallpaper_editor/README.md](wallpaper_editor/README.md)。
 
-## 图片文案候选
+## 完整海报方案选择
 1. 在 Skill 对话中提供背景图片并确定安全主题。
-2. Skill 分析画面并生成 5–8 条不同方向的候选，经过安全与员工体验审校。
-3. 将候选保存为 `wallpaper_editor/copy_candidates.json`（字段格式见示例）。
-4. 运行 `python wallpaper_editor/copy_selector.py --candidates wallpaper_editor/copy_candidates.json`，选择/编辑文案并导出排版配置。
-5. 在主编辑器打开导出的 JSON，继续字体、位置和颜色调整。
+2. Skill 分析图片，生成 5–8 条经过审校的文案，并为每条文案确定独立的字体、位置、字号、颜色和版式。
+3. 将候选保存为 `wallpaper_editor/copy_candidates.json`。
+4. 运行 `python wallpaper_editor/copy_selector.py --candidates wallpaper_editor/copy_candidates.json`。
+5. 选择器将每条文案实际排入背景，以完整海报缩略图展示；用户直接选择一张成品，可编辑文案并刷新预览。
+6. 确认后导出该方案的排版 JSON，再生成高清 PNG。
 
 注意：本地选择器不具备图像理解或文案生成能力；它们由 Skill 对话中的模型完成。
