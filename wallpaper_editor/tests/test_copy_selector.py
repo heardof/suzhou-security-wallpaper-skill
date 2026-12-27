@@ -70,6 +70,44 @@ class CopySelectorTests(unittest.TestCase):
         self.assertEqual(config["text_layers"][0]["x"], 0.2)
         self.assertEqual(config["text_layers"][0]["y"], 0.3)
 
+    def test_desktop_wallpaper_defaults_to_left_side_small_copy_and_fine_frame(self):
+        data = self.sample()
+        data["display_mode"] = "desktop_wallpaper"
+        item = {"id": "desk", "direction": "桌面", "text": "一侧小标语",
+                "layout": {"x": 0.5, "y": 0.12}}
+        layer = candidate_layout(data, item, 0, "font.ttf")
+        self.assertEqual(layer["x"], 0.06)
+        self.assertEqual(layer["align"], "left")
+        self.assertLessEqual(layer["max_width_ratio"], 0.30)
+        self.assertEqual(layer["font_size"], 32)
+        self.assertEqual(layer["frame"]["style"], "desktop_fine")
+
+    def test_desktop_wallpaper_can_choose_right_side_from_background_space(self):
+        data = self.sample()
+        data["display_mode"] = "desktop_wallpaper"
+        item = {"id": "desk", "direction": "桌面", "text": "靠右排版",
+                "text_side": "right", "layout": {"x": 0.06}}
+        layer = candidate_layout(data, item, 0, "font.ttf")
+        self.assertEqual(layer["x"], 0.66)
+        self.assertEqual(layer["align"], "left")
+        self.assertEqual(layer["frame"]["style"], "desktop_fine")
+
+    def test_desktop_wallpaper_global_right_preference_is_honored(self):
+        data = self.sample()
+        data["display_mode"] = "desktop_wallpaper"
+        data["text_side"] = "right"
+        item = {"id": "desk", "direction": "桌面", "text": "靠右排版",
+                "layout": {"x": 0.06}}
+        layer = candidate_layout(data, item, 0, "font.ttf")
+        self.assertEqual(layer["x"], 0.66)
+
+    def test_desktop_wallpaper_mode_is_kept_in_preview_and_export_config(self):
+        data = self.sample()
+        data["display_mode"] = "desktop_wallpaper"
+        config = build_layout_config(data, "a", "font.ttf")
+        self.assertEqual(config["display_mode"], "desktop_wallpaper")
+        self.assertEqual(config["text_layers"][0]["x"], 0.06)
+
     def test_layout_has_font_and_default_style(self):
         item = self.sample()["candidates"][1]
         layer = candidate_layout(self.sample(), item, 1, "font.ttf")
