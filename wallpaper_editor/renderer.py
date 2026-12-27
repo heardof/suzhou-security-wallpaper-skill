@@ -17,6 +17,7 @@ ORNAMENT_STYLES = ("none", "cloud_corners", "key_fret", "lotus_corners", "seal_m
 
 FRAME_PRESETS = {
     "none": {"panel": None, "border": None},
+    "desktop_fine": {"panel": "#10182000", "border": "#D8C18A99"},
     "garden_plaque": {"panel": "#17251FCC", "border": "#D8C18A"},
     "oriental_plaque": {"panel": "#211A2BCC", "border": "#D9BD83"},
     "rice_paper": {"panel": "#F3E8D0E8", "border": "#9A7047"},
@@ -100,7 +101,15 @@ def _draw_frame(draw, bbox, frame, scale):
         else:
             draw.rectangle(box, fill=panel)
 
-    if style in ("garden_plaque", "oriental_plaque", "rice_paper", "glass"):
+    if style == "desktop_fine":
+        # Thin low-opacity outline with short corner accents; no solid plaque fill.
+        draw.rounded_rectangle(box, radius=radius, outline=border, width=width)
+        arm = max(7, round(12 * scale))
+        for x, y, sx, sy in ((box[0], box[1], 1, 1), (box[2], box[1], -1, 1),
+                             (box[0], box[3], 1, -1), (box[2], box[3], -1, -1)):
+            draw.line((x, y, x + sx * arm, y), fill=border, width=width)
+            draw.line((x, y, x, y + sy * arm), fill=border, width=width)
+    elif style in ("garden_plaque", "oriental_plaque", "rice_paper", "glass"):
         draw.rounded_rectangle(box, radius=radius, outline=border, width=width)
         if style in ("garden_plaque", "oriental_plaque"):
             inner = (box[0] + inset, box[1] + inset, box[2] - inset, box[3] - inset)
@@ -230,18 +239,34 @@ def render(config, output_path, size=None):
             design_font_size = 48
         font_size = max(1, round(design_font_size * scale))
         font = ImageFont.truetype(str(font_path), font_size)
-        x_ratio, y_ratio = float(layer.get("x", 0.05)), float(layer.get("y", 0.1))
+        display_mode = config.get("display_mode")
+        text_side = layer.get("text_side", config.get("text_side", "left"))
+        if display_mode == "desktop_wallpaper":
+            if text_side not in ("left", "right"):
+                raise ValueError("Desktop wallpaper text_side must be left or right")
+            side_x = 0.66 if text_side == "right" else 0.06
+            x_ratio = float(layer.get("x", side_x))
+            if 0.35 <= x_ratio <= 0.65:
+                x_ratio = side_x
+            y_ratio = float(layer.get("y", 0.08))
+            max_width_ratio = min(float(layer.get("max_width_ratio", 0.30)), 0.30)
+            align = layer.get("align", "left")
+            if align == "center":
+                align = "left"
+        else:
+            x_ratio, y_ratio = float(layer.get("x", 0.05)), float(layer.get("y", 0.1))
+            max_width_ratio = float(layer.get("max_width_ratio", 0.8))
+            align = layer.get("align", "left")
         if not (0 <= x_ratio <= 1 and 0 <= y_ratio <= 1):
             raise ValueError(f"Text layer {index + 1}: x/y must be between 0 and 1")
         x, y = round(x_ratio * width), round(y_ratio * height)
-        max_width = max(1, round(float(layer.get("max_width_ratio", 0.8)) * width))
+        max_width = max(1, round(max_width_ratio * width))
         direction = layer.get("direction", "horizontal")
         if direction not in ("horizontal", "vertical"):
             raise ValueError(f"Text layer {index + 1}: direction must be horizontal or vertical")
         wrapped = _wrap_text(draw, text, font, max_width) if direction == "horizontal" else text
         spacing = max(0, round(font_size * (float(layer.get("line_spacing", 1.2)) - 1)))
         stroke_width = max(0, round(int(layer.get("stroke_width", 0)) * scale))
-        align = layer.get("align", "left")
         if direction == "horizontal":
             bbox = draw.multiline_textbbox((x, y), wrapped, font=font, spacing=spacing,
                                           align=align, stroke_width=stroke_width)
@@ -256,6 +281,9 @@ def render(config, output_path, size=None):
             raise ValueError(f"Text layer {index + 1} exceeds canvas bounds: {bbox}")
         # Reject frames that would be clipped; keep text and ornament fully on-canvas.
         frame = layer.get("frame")
+        if frame is None and config.get("display_mode") == "desktop_wallpaper" and role == "title":
+            frame = {"style": "desktop_fine", "padding_x": 16, "padding_y": 10,
+                     "width": 1, "radius": 8}
         if frame:
             frame_options = {"style": frame} if isinstance(frame, str) else frame
             if frame_options.get("style", "none") != "none":
