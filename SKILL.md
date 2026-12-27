@@ -1136,3 +1136,21 @@ python renderer.py --config config.example.json --output output/wallpaper.png
 **可用 frame 样式：** garden_plaque、oriental_plaque、rice_paper、glass、tech、cinematic、double_line、none。候选可在 layout.frame 中自定义 style、padding_x、padding_y、width、radius、inset、fill、outline。模型明确给出的 frame 配置优先；未指定时本地选择器按艺术方向选择缺省样式。旧候选 JSON 保持兼容。
 
 详细实现与配置见 [docs/V3.7.0-PILLOW-TYPOGRAPHY-FRAME-SYSTEM.md](docs/V3.7.0-PILLOW-TYPOGRAPHY-FRAME-SYSTEM.md)。
+
+
+## 20.0 专业字体系统与传统纹样组件库（V3.8.0）
+
+排版阶段启用独立的 8 角色字体专家团：字体艺术指导、中文字形、标题字体、正文字体、字体搭配、字号层级、品牌文化字体、字体质量审校。角色是 Skill 内部 AI 评审职责，不代表真实外部专家认证。
+
+**字体决策：**
+- 每个文字层必须标注 `typography_role`：title、subtitle、body、signature。
+- 专家分别决定标题、副标题、正文、落款的字体方向、字重、字号、行距和位置，不得默认所有文字共用一种字体。
+- 单层显式 font 优先，其次 font_catalog 对应角色，最后回退全局字体。
+- 字体文件由用户/运行环境按授权提供；不得擅自打包未经许可的商业字体。
+- 检查中文字形覆盖、标点、换行、字重、对比度和最终 PNG 缺字问题。
+
+**多层文案：**完整候选可使用 text_layers 数组分别排版标题、副标题、正文和落款。旧版 text + layout 结构必须继续兼容。预览与最终导出必须使用相同 renderer 和相同层级数据。
+
+**传统纹样：**可组合 cloud_corners（如意云头）、key_fret（回纹）、lotus_corners（莲瓣）和 seal_mark（抽象几何印记）。seal_mark 只能作装饰，不得伪造企业公章、机构印章或认证标志。纹样必须克制、服务版式，不得遮挡文案和真实地标。
+
+详细配置见 [docs/V3.8.0-PRO-FONTS-AND-ORNAMENT-LIBRARY.md](docs/V3.8.0-PRO-FONTS-AND-ORNAMENT-LIBRARY.md)。
