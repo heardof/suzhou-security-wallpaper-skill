@@ -142,8 +142,11 @@ def candidate_layout(data, item, index, font):
 def candidate_layers(data, item, index, fallback_font):
     """Build one or more independently styled text layers for a poster."""
     source_layers = item.get("text_layers")
-    if source_layers is None:
-        source_layers = [item.get("layout", {}) | {"text": item["text"]}]
+    is_legacy_single = source_layers is None
+    if is_legacy_single:
+        legacy_layout = dict(item.get("layout", {}))
+        legacy_layout.setdefault("typography_role", "title")
+        source_layers = [legacy_layout | {"text": item["text"]}]
     if not isinstance(source_layers, list) or not source_layers:
         raise ValueError(f"候选 {item['id']} 的 text_layers 必须是非空数组")
     result = []
@@ -153,8 +156,14 @@ def candidate_layers(data, item, index, fallback_font):
         layer_item = dict(item)
         layer_item["text"] = source["text"]
         layer_item["layout"] = dict(source)
+        if not is_legacy_single:
+            layer_item["layout"].setdefault("typography_role", "body")
         # A single-layer legacy candidate keeps its old layout fallback index.
         layout = candidate_layout(data, layer_item, index + layer_index, fallback_font)
+        # Multi-level posters normally frame the title only; other layers stay clean
+        # unless the art director explicitly assigns a frame to them.
+        if not is_legacy_single and layout.get("typography_role") != "title" and "frame" not in source:
+            layout.pop("frame", None)
         result.append(layout)
     return result
 
