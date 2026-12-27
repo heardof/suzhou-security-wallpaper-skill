@@ -54,3 +54,14 @@ python -m unittest discover -s tests -v
 
 ## 配置说明
 见 `config.example.json`。背景路径、字体路径支持相对配置文件的路径。文字层顺序即绘制顺序。颜色使用 #RRGGBB 或 #RRGGBBAA。
+
+## 系列创作记忆（V3.2.0）
+
+`series_memory.py` 用于在本地管理连续宣传作品的设计元数据，不会联网。
+
+```powershell
+python series_memory.py report --history series_history.json --proposal proposal.json --lookback 12
+python series_memory.py record --history series_history.json --record completed_campaign.json
+```
+
+历史文件格式参考 `series_history.example.json`。每条记录可包含 `theme`、`season`、`landmark`、`art_style`、`visual_concept`、`layout_family`、`palette`，以及用户选择和反馈。重复报告仅比较字段值，不代表图像相似度；仍需视觉评审。建议将真实历史文件保存在本地输出目录，并避免提交到公共仓库。
