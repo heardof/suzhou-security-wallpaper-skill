@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, colorchooser
 from pathlib import Path
 from PIL import Image, ImageTk, ImageDraw, ImageFont
-from renderer import load_config, render
+from renderer import load_config, render, _wrap_text
 
 
 class Editor:
@@ -110,6 +110,12 @@ class Editor:
         if not path:return
         try:
             self.config=load_config(path); self.config_path=Path(path)
+            base=Path(path).resolve().parent
+            bg=Path(self.config["background"])
+            if not bg.is_absolute(): self.config["background"]=str((base/bg).resolve())
+            for layer in self.config.get("text_layers",[]):
+                font=Path(layer.get("font",""))
+                if str(font) and not font.is_absolute(): layer["font"]=str((base/font).resolve())
             self.preview(); self._refresh_layers()
         except Exception as exc:messagebox.showerror("配置读取失败",str(exc))
 
@@ -135,8 +141,11 @@ class Editor:
                 if not font_path or not Path(font_path).is_file():continue
                 font=ImageFont.truetype(font_path,max(1,int(layer.get("font_size",48)*scale)))
                 x=int(layer.get("x",0.05)*image.width);y=int(layer.get("y",0.1)*image.height)
-                draw.multiline_text((x,y),layer.get("text",""),font=font,fill=layer.get("fill","#fff"),
-                                    spacing=4,align=layer.get("align","left"),stroke_width=1,stroke_fill="#222")
+                max_width=max(1,int(float(layer.get("max_width_ratio",0.8))*image.width))
+                wrapped=_wrap_text(draw,layer.get("text",""),font,max_width)
+                draw.multiline_text((x,y),wrapped,font=font,fill=layer.get("fill","#fff"),
+                                    spacing=max(0,int(font.size*(float(layer.get("line_spacing",1.2))-1))),
+                                    align=layer.get("align","left"),stroke_width=1,stroke_fill="#222")
             self.preview_photo=ImageTk.PhotoImage(image)
             self.canvas.configure(image=self.preview_photo,text="")
         except Exception as exc:messagebox.showerror("预览失败",str(exc))
@@ -147,7 +156,7 @@ class Editor:
         if not path:return
         try:
             self.apply_layer_if_selected()
-            config=dict(self.config); config["_base_dir"]=str(Path.cwd())
+            config=dict(self.config); config["_base_dir"]=self.config.get("_base_dir",str(Path.cwd()))
             render(config,path)
             messagebox.showinfo("导出完成",f"已导出：{path}")
         except Exception as exc:messagebox.showerror("导出失败",str(exc))
