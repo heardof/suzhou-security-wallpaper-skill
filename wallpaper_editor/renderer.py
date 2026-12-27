@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
+from poster_layout import draw_components
 
 
 FONT_ROLES = ("title", "subtitle", "body", "signature")
@@ -209,6 +210,7 @@ def render(config, output_path, size=None):
         image = source.convert("RGB").resize((width, height), Image.Resampling.LANCZOS)
     overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
+    draw_components(draw, config.get("components", []), width, height, width / canvas.get("width", width))
     for index, layer in enumerate(config.get("text_layers", [])):
         text = layer.get("text", "")
         if not isinstance(text, str) or not text.strip():
@@ -223,12 +225,23 @@ def render(config, output_path, size=None):
             raise ValueError(f"Text layer {index + 1}: x/y must be between 0 and 1")
         x, y = round(x_ratio * width), round(y_ratio * height)
         max_width = max(1, round(float(layer.get("max_width_ratio", 0.8)) * width))
-        wrapped = _wrap_text(draw, text, font, max_width)
+        direction = layer.get("direction", "horizontal")
+        if direction not in ("horizontal", "vertical"):
+            raise ValueError(f"Text layer {index + 1}: direction must be horizontal or vertical")
+        wrapped = _wrap_text(draw, text, font, max_width) if direction == "horizontal" else text
         spacing = max(0, round(font_size * (float(layer.get("line_spacing", 1.2)) - 1)))
         stroke_width = max(0, round(int(layer.get("stroke_width", 0)) * scale))
         align = layer.get("align", "left")
-        bbox = draw.multiline_textbbox((x, y), wrapped, font=font, spacing=spacing,
-                                      align=align, stroke_width=stroke_width)
+        if direction == "horizontal":
+            bbox = draw.multiline_textbbox((x, y), wrapped, font=font, spacing=spacing,
+                                          align=align, stroke_width=stroke_width)
+        else:
+            columns = text.splitlines() or [text]
+            max_height = max((sum(max(1, draw.textbbox((0, 0), ch, font=font)[3] -
+                                      draw.textbbox((0, 0), ch, font=font)[1]) + spacing
+                               for ch in column) for column in columns), default=0)
+            bbox = (x - max(0, len(columns) - 1) * (font_size + spacing), y,
+                    x + font_size + stroke_width, y + max_height + stroke_width)
         if bbox[0] < 0 or bbox[1] < 0 or bbox[2] > width or bbox[3] > height:
             raise ValueError(f"Text layer {index + 1} exceeds canvas bounds: {bbox}")
         # Reject frames that would be clipped; keep text and ornament fully on-canvas.
@@ -248,8 +261,19 @@ def render(config, output_path, size=None):
             _draw_ornament(draw, bbox, ornament, ornament_color, scale)
         fill = _hex_color(layer.get("fill", "#FFFFFF"))
         stroke = _hex_color(layer.get("stroke_fill", "#000000"))
-        draw.multiline_text((x, y), wrapped, font=font, fill=fill, spacing=spacing,
-                            align=align, stroke_width=stroke_width, stroke_fill=stroke)
+        if direction == "horizontal":
+            draw.multiline_text((x, y), wrapped, font=font, fill=fill, spacing=spacing,
+                                align=align, stroke_width=stroke_width, stroke_fill=stroke)
+        else:
+            for column_index, column in enumerate(text.splitlines() or [text]):
+                cursor_y = y
+                cursor_x = x - column_index * (font_size + spacing)
+                for character in column:
+                    draw.text((cursor_x, cursor_y), character, font=font, fill=fill,
+                              stroke_width=stroke_width, stroke_fill=stroke)
+                    char_box = draw.textbbox((cursor_x, cursor_y), character, font=font,
+                                             stroke_width=stroke_width)
+                    cursor_y += max(1, char_box[3] - char_box[1]) + spacing
     image = Image.alpha_composite(image.convert("RGBA"), overlay).convert("RGB")
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
