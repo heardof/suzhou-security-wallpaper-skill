@@ -12,11 +12,15 @@ class PosterLayoutTests(unittest.TestCase):
         preset["title"]["x"] = 0.99
         self.assertNotEqual(preset["title"]["x"], LAYOUT_PRESETS["garden"]["title"]["x"])
 
-    def test_desktop_wallpaper_preset_is_unframed_and_reserved_for_small_copy(self):
+    def test_desktop_wallpaper_preset_has_side_anchored_copy_and_fine_frame(self):
         preset = preset_for_style("desktop_wallpaper")
-        self.assertEqual(preset["frame"], "none")
+        self.assertEqual(preset["frame"]["style"], "desktop_fine")
         self.assertLessEqual(preset["title"]["max_width_ratio"], .30)
         self.assertLessEqual(preset["body"]["max_width_ratio"], .26)
+        self.assertEqual(preset["title"]["align"], "left")
+        right = preset_for_style("desktop_wallpaper_right")
+        self.assertGreaterEqual(right["title"]["x"], .65)
+        self.assertEqual(right["title"]["align"], "left")
 
     def test_desktop_wallpaper_default_typography_scales_by_canvas_height(self):
         self.assertEqual(default_font_size("desktop_wallpaper", "title", 1080), 32)
